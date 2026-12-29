@@ -1,0 +1,17 @@
+{
+  "name": "sourcing-review",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Local sourcing review for Amazon and 1688. Offline workbench, CLI and MCP server for agents.",
+  "license": "MIT",
+  "main": "review.js",
+  "bin": { "sourcing-review": "./bin/cli.cjs" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/standalone.cjs",
+    "test": "node scripts/generate.cjs --check && node --test",
+    "demo": "node bin/cli.cjs review examples/batch.json",
+    "generate": "node scripts/generate.cjs",
+    "mcp": "node bin/cli.cjs mcp"
+  }
+}

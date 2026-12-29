@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="684" viewBox="0 0 1200 684" role="img" aria-labelledby="ttl desc">
+<title id="ttl">Sourcing Review 工作台示意图</title>
+<desc id="desc">8 条合成样本中的层板支架。每包 15 元，每包 2 件，美版每套 4 件，成本 30 元，广告后利润 7 元。</desc>
+<style>
+  text {font-family:Inter,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:15px}
+  .sub{font-size:14px;fill:#71716d}.muted{fill:#565651}.b{font-weight:600}.mono{font-family:"SFMono-Regular",Consolas,monospace;font-size:16px;font-weight:500}
+</style>
+<rect width="1200" height="684" rx="18" fill="#edece9"/>
+<rect x="22" y="22" width="1156" height="640" rx="15" fill="#fff"/>
+<path d="M37 22H246V662H37Q22 662 22 647V37Q22 22 37 22" fill="#f7f7f6"/>
+<path stroke="#e7e7e4" d="M246 22V662M246 84H1178M854 84V662M38 183H228M883 310H1146M883 500H1146M285 199H814M285 468H814M285 512H814M285 556H814"/>
+<g fill="#252522">
+  <rect x="42" y="43" width="28" height="28" rx="8"/>
+  <path d="M48 58l7 5 10-7M48 53l7 5 10-7M48 63l7 5 10-7" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="81" y="63" class="b" style="font-size:17px">Sourcing Review</text>
+  <path d="M48 99h14m-7 -7v14M48 137v4h15v-4m-8 0v-12m-5 5 5-5 5 5M48 156l5 5-5 5m8 0h7" fill="none" stroke="#444440" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="77" y="105">新建复核</text><text x="77" y="139">导入批次</text><text x="77" y="167">接入 Agent</text>
+  <text x="47" y="213" class="sub">示例批次</text><text x="207" y="213" class="sub">8</text>
+  <rect x="37" y="226" width="194" height="36" rx="10" fill="#e8e8e5"/>
+  <circle cx="56" cy="244" r="4.5" fill="#13735d"/><text x="73" y="249">层板支架</text><text x="199" y="249" class="sub">01</text>
+  <circle cx="56" cy="283" r="4.5" fill="#c18c33"/><text x="73" y="288">金属杯架</text><text x="199" y="288" class="sub">02</text>
+  <circle cx="56" cy="322" r="4.5" fill="#b74339"/><text x="73" y="327">圆形餐盘</text><text x="199" y="327" class="sub">03</text>
+  <circle cx="56" cy="361" r="4.5" fill="#586aa9"/><text x="73" y="366">挂钩轨道</text><text x="199" y="366" class="sub">04</text>
+  <circle cx="56" cy="400" r="4.5" fill="#13735d"/><text x="73" y="405">不锈钢夹</text><text x="199" y="405" class="sub">05</text>
+  <circle cx="56" cy="439" r="4.5" fill="#c18c33"/><text x="73" y="444">烘焙网架</text><text x="199" y="444" class="sub">06</text>
+  <circle cx="56" cy="478" r="4.5" fill="#b74339"/><text x="73" y="483">铸铁锅垫</text><text x="199" y="483" class="sub">07</text>
+  <circle cx="56" cy="517" r="4.5" fill="#586aa9"/><text x="73" y="522">门用锁扣</text><text x="199" y="522" class="sub">08</text>
+  <circle cx="52" cy="627" r="4" fill="#13735d"/><text x="66" y="632" class="sub">本地运行</text><text x="172" y="632" class="sub">v0.2.0</text>
+  <text x="278" y="59" class="muted">示例批次　 /　 层板支架</text>
+  <rect x="1080" y="37" width="74" height="33" rx="17"/><text x="1117" y="59" text-anchor="middle" fill="#fff">导出</text>
+  <text x="285" y="119" class="sub">DEMO-01　 ·　 Amazon US　 ·　 1688</text>
+  <text x="285" y="154" class="b" style="font-size:27px">层板支架</text>
+  <rect x="736" y="129" width="78" height="29" rx="15" fill="#e4f4ed"/><text x="751" y="149" fill="#13735d">已达标</text>
+  <text x="285" y="183" class="muted">本次采购、费用与五词占比复核通过</text>
+  <text x="285" y="224" class="b">报价与包装</text><text x="814" y="224" text-anchor="end" class="sub">每套 ¥30.00</text>
+  <g transform="translate(285,248)"><text class="sub">美国站售价</text><rect y="10" width="167" height="38" rx="8" fill="#fff" stroke="#dededb"/><text y="35" x="13" class="mono">20</text><text x="153" y="35" text-anchor="end" class="sub">USD</text></g>
+  <g transform="translate(466,248)"><text class="sub">美元兑人民币</text><rect y="10" width="167" height="38" rx="8" fill="#fff" stroke="#dededb"/><text y="35" x="13" class="mono">7</text><text x="153" y="35" text-anchor="end" class="sub">CNY</text></g>
+  <g transform="translate(647,248)"><text class="sub">每包报价</text><rect y="10" width="167" height="38" rx="8" fill="#fff" stroke="#dededb"/><text y="35" x="13" class="mono">15</text><text x="153" y="35" text-anchor="end" class="sub">元</text></g>
+  <g transform="translate(285,325)"><text class="sub">每包件数</text><rect y="10" width="167" height="38" rx="8" fill="#fff" stroke="#dededb"/><text y="35" x="13" class="mono">2</text><text x="153" y="35" text-anchor="end" class="sub">件</text></g>
+  <g transform="translate(466,325)"><text class="sub">美版每套件数</text><rect y="10" width="167" height="38" rx="8" fill="#fff" stroke="#dededb"/><text y="35" x="13" class="mono">4</text><text x="153" y="35" text-anchor="end" class="sub">件</text></g>
+  <g transform="translate(647,325)"><text class="sub">起订包数</text><rect y="10" width="167" height="38" rx="8" fill="#fff" stroke="#dededb"/><text y="35" x="13" class="mono">10</text><text x="153" y="35" text-anchor="end" class="sub">包</text></g>
+  <text x="285" y="404">同款核验</text><text x="814" y="404" text-anchor="end" fill="#13735d">已核同款及配件</text>
+  <rect x="285" y="419" width="529" height="37" rx="8" fill="#f7f7f5"/>
+  <text x="299" y="443" class="muted">4 件 ÷ 2 件/包 × ¥15.00 = ¥30.00　 ·　 起订货款 ¥150.00</text>
+  <text x="285" y="495" class="b">物流与平台费用</text><text x="814" y="495" text-anchor="end" class="sub">海运 ¥10.00</text>
+  <text x="285" y="540" class="b">关键词周线峰值</text><text x="814" y="540" text-anchor="end" class="sub">5 / 5　 35.00%</text>
+  <rect x="279" y="578" width="540" height="60" rx="19" fill="#fff" stroke="#cececa"/>
+  <path d="M302 601l6 7-6 7" stroke="#b45434" stroke-width="2.6" stroke-linejoin="round" fill="none"/>
+  <text x="323" y="614" class="sub">输入 / 查看命令，或粘贴 JSON、CSV</text><text x="714" y="614">Agent</text>
+  <circle cx="787" cy="608" r="17"/><path d="M787 616v-16m-6 6 6-6 6 6" stroke="#fff" stroke-width="1.7" fill="none" stroke-linejoin="round"/>
+  <text x="881" y="118" class="b">复核结果</text><text x="970" y="118" class="sub">JSON</text>
+  <text x="881" y="154" class="sub">每套采购上限</text><text x="880" y="192" class="b" style="font-size:33px">¥30.00</text>
+  <text x="882" y="346" class="b">利润测算</text><text x="882" y="535" class="b">五词广告压力</text>
+  <text x="882" y="224" class="muted">参考货值</text><text x="1145" y="224" text-anchor="end" class="mono">¥30.00</text>
+  <text x="882" y="256" class="muted">剩余采购空间</text><text x="1145" y="256" text-anchor="end" class="mono">¥0.00</text>
+  <text x="882" y="288" class="muted">已核采购成本</text><text x="1145" y="288" text-anchor="end" class="mono">¥30.00</text>
+  <text x="882" y="380" class="muted">1–9 月广告前净利率</text><text x="1145" y="380" text-anchor="end" class="mono">40.00%</text>
+  <text x="882" y="412" class="muted">10–12 月广告前净利率</text><text x="1145" y="412" text-anchor="end" class="mono">35.00%</text>
+  <text x="882" y="444" class="muted">广告后净利率</text><text x="1145" y="444" text-anchor="end" class="mono">5.00%</text>
+  <text x="882" y="476" class="muted">广告后利润 / 套</text><text x="1145" y="476" text-anchor="end" class="mono" fill="#13735d">¥7.00</text>
+  <text x="882" y="565" class="muted">有效周峰</text><text x="1145" y="565" text-anchor="end" class="mono">5 / 5</text>
+  <text x="882" y="597" class="muted">五词峰值占比</text><text x="1145" y="597" text-anchor="end" class="mono">35.00%</text>
+  <text x="882" y="629" class="muted">筛选上限</text><text x="1145" y="629" text-anchor="end" class="mono">35.00%</text>
+</g>
+</svg>

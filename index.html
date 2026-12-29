@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>选品复核台 · Sourcing Review</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="core.js"></script><script defer src="review.js"></script><script defer src="demo.js"></script>
+</head>
+<body>
+<div class="app">
+  <div id="shade" hidden></div>
+  <aside id="sidebar">
+    <div class="wordmark"><span class="logo" aria-hidden="true"><svg viewBox="0 0 30 30" fill="none"><path d="M5 18l8 5 12-8M5 13l8 5L25 10M5 8l8 5 9-6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Sourcing Review
+      <button class="icon slim" data-cmd="sidebar" title="收起侧边栏" data-icon="panel"></button>
+    </div>
+    <nav class="nav">
+      <button data-icon="plus" data-cmd="new">新建复核</button>
+      <button data-icon="upload" data-cmd="import">导入批次</button>
+      <button data-icon="search" data-cmd="search">搜索商品<kbd>Ctrl K</kbd></button>
+      <button data-icon="terminal" data-cmd="agent">接入 Agent</button>
+    </nav>
+    <div class="split"></div>
+    <div class="batchTitle"><button id="batch" data-icon="folder" data-cmd="batch"><span id="batchName"></span><small id="batchCount"></small></button></div>
+    <div id="items" aria-label="本批商品"></div>
+    <div class="sideBottom">
+      <button data-cmd="help" data-icon="book">使用指南</button>
+      <button data-cmd="theme" data-icon="moon"><span id="themeLabel">切换深色外观</span></button>
+      <div class="device"><i></i> 本地运行<span>v0.2.0</span></div>
+    </div>
+  </aside>
+  <main>
+    <header>
+      <button class="icon" title="切换侧边栏" data-cmd="sidebar" data-icon="panel" id="openSidebar"></button>
+      <button id="crumb" data-cmd="batch" data-icon="folder"></button><span class="separator">/</span><span id="location"></span>
+      <div class="spacer"></div>
+      <button class="icon" data-icon="undo" title="撤销上次修改" data-cmd="undo" id="undo"></button>
+      <button class="icon" data-icon="right" title="切换结果面板" data-cmd="inspector" id="toggleRight"></button>
+      <button class="primary" data-icon="download" data-cmd="export">导出</button>
+    </header>
+    <div class="panes">
+      <div id="workbench">
+        <div id="canvas">
+          <div class="inner">
+            <div class="topline"><span id="rowID"></span><span class="small-dot"></span><span>Amazon US</span><span class="small-dot"></span><span>1688</span></div>
+            <div class="nameLine"><input id="name" placeholder="输入商品名称" aria-label="商品名称" autocomplete="off"><span id="badge"></span></div>
+            <div id="lead"></div>
+            <div class="folds">
+              <details open><summary data-icon="box">报价与包装<span id="packBrief"></span></summary>
+                <div class="grid" id="offer"></div>
+                <div class="verify"><label for="match">同款核验</label>
+                  <select id="match"><option value="unknown">待核实</option><option value="verified">已核同款及配件</option><option value="mismatch">规格或配件不符</option></select>
+                </div>
+                <div class="formula" id="packNote"></div>
+              </details>
+              <details><summary data-icon="truck">物流与平台费用<span id="feeBrief"></span></summary>
+                <div class="grid" id="fees"></div>
+                <div class="formula" id="freight"></div>
+              </details>
+              <details><summary data-icon="chart">关键词周线峰值<span id="adBrief"></span></summary>
+                <p>按反查排名填写五个有效词的红线历史最高值，无数据向下顺延。不能用当前建议价代替。</p>
+                <div class="grid peaks" id="peaks"></div>
+                <div class="formula" id="adNote"></div>
+              </details>
+              <details><summary data-icon="settings">判定规则<span id="ruleBrief"></span></summary>
+                <div class="grid" id="rules"></div>
+                <p>按较高季费用反推采购上限。预算广告单列，五词占比不代表实际广告账单。</p>
+              </details>
+              <details><summary data-icon="link">来源与标识<span id="srcBrief"></span></summary><div id="meta" class="grid"></div>
+                <p>用于记录核价日期、规格、链接等。来源按普通文本保留，工具不会打开链接。</p>
+              </details>
+            </div>
+            <div class="next"><div class="hrow" data-icon="arrow">下一步</div><p id="next"></p></div>
+          </div>
+        </div>
+        <div class="dock"><div id="composer">
+          <div id="suggestions" hidden></div>
+          <div class="commandLine"><span aria-hidden="true">❯</span><input id="command" placeholder="输入 / 查看命令，或粘贴 JSON、CSV" aria-label="复核命令或批量数据" autocomplete="off" spellcheck="false"></div>
+          <div class="dockTools">
+            <button class="icon" data-icon="plus" data-cmd="import" title="导入 JSON 或 CSV"></button>
+            <button data-cmd="palette" class="cmdHint">/ 命令</button>
+            <div class="spacer"></div><button data-cmd="agent" data-icon="terminal">Agent</button>
+            <button class="icon primary send" data-icon="up" data-cmd="run" title="执行命令"></button>
+          </div>
+        </div><small>计算只在本地进行 · 退出前请导出输入快照</small></div>
+      </div>
+      <section id="inspector" aria-label="核算结果">
+        <div class="tabs"><button id="summaryTab" data-cmd="summary">复核结果</button><button id="jsonTab" data-cmd="json">JSON</button><div class="spacer"></div><button class="icon" data-icon="copy" data-cmd="copy" title="复制本条结果 JSON"></button></div>
+        <div id="details" aria-live="polite"></div>
+        <div id="jsonView" hidden><pre id="raw"></pre></div>
+      </section>
+    </div>
+  </main>
+</div>
+<dialog id="modal"><div class="dialogHead"><h2 id="dialogTitle"></h2><button class="icon" data-icon="x" data-cmd="close" title="关闭"></button></div><div id="dialogBody"></div></dialog>
+<input type="file" accept=".csv,.json" id="file" hidden>
+<div class="toast" role="status" id="toast" hidden></div>
+<noscript>请启用 JavaScript 以运行本地复核。</noscript>
+</body>
+</html>
