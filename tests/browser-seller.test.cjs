@@ -46,6 +46,43 @@ const anchor = (key, host = 'www.amazon.com') =>
   element('a', 'Example hardware', { href: 'https://' + host + '/dp/' + key + '?tag=private' });
 const card = (text, ...parts) => element('div', text, { className: 'product-card' }, parts);
 
+test('product research stacked labels, marketplace switcher and explicit 30-day period', () => {
+  const switcher = '美国站 日本站 英国站 德国站 法国站 意大利 西班牙 加拿大 印度站 墨西哥';
+  const selected = value => element('span', value, {className:'is-active'});
+  const data = () => table(['产品信息 数据解释', '销量(父)\n增长率', '子体销量\n子体销售额', '价格\nQ&A',
+    '评分数\n月新增', '评分\n留评率', 'FBA\n毛利率', '上架时间', '配送\n买家运费'],
+    [element('td','',{},[anchor(asin)]),'1,234\n10%','84\n$2000','$23.99\n88','193\n+4','4.0\n6%',
+      '$4.12\n55%', '2026-02-03\n150天','FBM\n$0.00']);
+  const [p] = read(doc(switcher, selected('最近30天'), data()), page).products;
+  assert.deepEqual([p.asin,p.sales,p.parentSales,p.price,p.ratings,p.rating,p.fbaEstimate,p.listed,p.fulfillment],
+    [asin,84,1234,23.99,193,4,4.12,'2026-02-03','FBM']);
+  assert.equal(p.reviews,undefined);
+  const [prior] = read(doc(switcher, selected('2026-04'), data()), page).products;
+  assert.equal(prior.sales,undefined);
+  assert.equal(prior.childSalesHint,84);
+  assert.equal(read(doc(switcher,selected('日本站'),data()),page).kind,'unknown');
+  const withoutLink=()=>table(['子 ASIN','价格\nQ&A'],[asin,'$20\n12']);
+  assert.equal(read(doc(switcher,withoutLink()),page).kind,'unknown');
+  assert.equal(read(doc(switcher,selected('美国站'),withoutLink()),page).kind,'products');
+});
+
+test('a priced product card cannot mask a matching reverse-lookup summary', () => {
+  const header='美国站\n关键词反查\nASIN: DEMO000001\n自然流量词: 2\n广告流量词: 8';
+  const view = id => doc(header,card('Price: $22',anchor(id)));
+  assert.equal(read(view(asin),page).kind,'products');
+  const reverse=read(view(asin),page,'traffic');
+  assert.equal(reverse.kind,'traffic');
+  assert.deepEqual([reverse.asin,reverse.traffic.organicWords,reverse.traffic.paidWords],[asin,2,8]);
+  assert.equal(read(view('DEMO000002'),page,'traffic').kind,'unknown');
+});
+
+test('product traffic includes the reporting period from the same row', () => {
+  const t = table(['子 ASIN', '标题', '广告流量词', '统计周期'], [asin, 'Sample', '10', '近 7 天']);
+  const [p] = read(doc('美国站', t), page).products;
+  assert.equal(p.trafficPeriod, '近 7 天');
+  assert.equal(p.paidWords, 10);
+});
+
 test('Chinese product labels preserve scope, measurements, zeros and canonical links', () => {
   const img = element('img', '', { currentSrc: 'https://m.media-amazon.com/images/I/sample.jpg?secret=private' });
   const cell = element('td', '', {}, [anchor(asin), img]);

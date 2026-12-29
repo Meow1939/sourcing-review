@@ -13,6 +13,7 @@ from zipfile import ZipFile
 
 import openpyxl
 from PIL import Image
+from tools import pipeline_excel
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools/pipeline_excel.py"
@@ -118,6 +119,40 @@ class PipelineExcelTests(unittest.TestCase):
         self.assertEqual(traffic["E6"].number_format, "0.00%")
         self.assertIsNone(traffic["I6"].value)
         self.assertEqual([traffic.cell(6, j).value for j in range(14, 18)], [101, "parent", 50, 22])
+
+    def test_web_readback_checks_image_anchors_traffic_sources_and_offer_identity(self):
+        source = sample_report()
+        source.update(mode="snapshot", capturedAt="2026-01-01T00:00:00Z")
+        for result in source["results"]:
+            result["asin"] = result["product"]["asin"]
+        first = source["results"][0]
+        first["product"]["trafficConflict"] = {
+            "selection": {"organicWords": 8, "paidWords": 15},
+            "reverse": {"organicWords": 4, "paidWords": 10},
+        }
+        first["offers"].append({"offerId": "998", "minPrice": 1.0, "detailError": "未展开规格"})
+
+        def verify(change=None):
+            book = pipeline_excel.build(source)
+            if change:
+                change(book)
+            file = io.BytesIO()
+            book.save(file)
+            return pipeline_excel.verify_browser(file, source)
+
+        self.assertEqual(verify(), {"products": len(source["results"]), "pictures": 2,
+                                    "offerRows": 3, "pricedRows": 2})
+        with self.assertRaisesRegex(ValueError, "主图位置"):
+            verify(lambda wb: setattr(wb["已通过"]._images[0].anchor._from, "row", 6))
+        with self.assertRaisesRegex(ValueError, "货源关联"):
+            verify(lambda wb: setattr(wb["采购核价"]["G7"], "value", 1.0))
+        book = self.run_tool(source)
+        self.assertEqual(json.loads(book["流量核查"]["R5"].value)["organicWords"], 8)
+        self.assertEqual(json.loads(book["流量核查"]["S5"].value)["paidWords"], 10)
+        self.assertEqual(book["采购核价"]["C7"].value, "否")
+        self.assertIsNone(book["采购核价"]["G7"].value)
+        self.assertEqual(book["采购核价"]["M7"].value, 1)
+        self.assertIsNone(book["采购核价"]["T7"].value)
 
     def test_no_overwrite_invalid_summary_and_empty_report(self):
         source = sample_report()

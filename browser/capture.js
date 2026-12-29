@@ -14,7 +14,7 @@ function refresh(){
 }
 async function local(route,body,pin){
   const data=JSON.stringify(body);
-  if(new TextEncoder().encode(data).length>8*1024*1024)throw Error('快照超过 8 MiB，请减少商品或关闭主图');
+  if(new TextEncoder().encode(data).length>8*1024*1024)throw new RangeError('快照超过 8 MiB');
   const response=await fetch('http://127.0.0.1:17654/'+route,{
     method:'POST',redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(124000),
     headers:{'content-type':'application/json','x-sourcing-session':pin},body:data
@@ -27,7 +27,8 @@ $('pair').onclick=async()=>{
   const pin=$('pin').value.trim();
   if(!/^\d{16}$/.test(pin)){$('pairNote').textContent='请输入本机给出的 16 位配对码';return;}
   try{
-    $('pair').disabled=true;$('start').disabled=true;
+    $('pair').disabled=true;$('start').disabled=true;$('send').hidden=true;
+    session='';$('connection').textContent='本地快照模式';
     const {options}=await local('connect',{},pin);
     const config=Harvest.validate(options);
     for(const k of numeric)$(k).value=config[k];
@@ -35,7 +36,7 @@ $('pair').onclick=async()=>{
     $('supplierKeyword').value=config.supplierKeyword;
     $('queries').value=Object.entries(config.queries).map(([k,v])=>k+' '+v).join('\n');
     session=pin;$('pin').value='';$('connection').textContent='已连接本机 · 一次有效';
-    $('pairNote').textContent='确认下方参数。采集结束后将发送快照到本机生成 Excel。';
+    $('pairNote').textContent=snapshot?'可发送上一次采集的 '+snapshot.products.length+' 款，或开始新一批。开始新一批会清空当前结果。':'确认下方参数。采集结束后将发送快照到本机生成 Excel。';
     $('send').hidden=!snapshot;
   }catch{$('pairNote').textContent='无法连接。请确认本机任务在等待、配对码正确且未过期。';}
   finally{$('pair').disabled=false;$('start').disabled=false;}
@@ -51,6 +52,13 @@ function options(){
     out.queries[parts[1].toUpperCase()]=parts[2].trim();
   }
   return Harvest.validate(out);
+}
+function clearBatch(){
+  snapshot=null;
+  $('save').disabled=true;$('send').hidden=true;$('empty').hidden=false;
+  $('parts').hidden=true;
+  for(const id of ['parts','rows','notes'])$(id).replaceChildren();
+  for(const id of ['total','reject','offers','issues'])$(id).textContent='0';
 }
 function render(data,note){
   snapshot=data;
@@ -77,6 +85,7 @@ function render(data,note){
   $('notes').replaceChildren(...issues.slice(-12).map(i=>{
     const line=document.createElement('div');line.textContent=[i.asin,i.stage,i.message].filter(Boolean).join(' · ');return line;
   }));
+  $('parts').hidden=true;$('parts').replaceChildren();
   $('save').disabled=false;state(note,'所有报价均为候选数据。请在签发采购结论前确认同款。');
 }
 function promptRetry(tabId,note){
@@ -95,34 +104,36 @@ async function execute(tabId,func,args=[]){
   const [frame]=await chrome.scripting.executeScript({target:{tabId},func,args});
   return frame.result;
 }
-async function scan(tabId,seller){
+async function scan(tabId,seller,intent){
   await chrome.scripting.executeScript({target:{tabId},files:[seller?'seller.js':'supplier.js']});
-  return execute(tabId,isSeller=>(isSeller?globalThis.SellerPage:globalThis.SupplierPage).read(document,location),[seller]);
+  return execute(tabId,(isSeller,mode)=>(isSeller?globalThis.SellerPage:globalThis.SupplierPage).read(document,location,mode),[seller,intent||'']);
 }
 const fingerprint=page=>(page?.products||[]).map(p=>p.asin).join(',');
 async function waitPage(tabId,wanted,previous){
   let issue='未找到对应列表，页面可能仍在加载';
   do{
-    let stable='';
+    let stable='',matches=0;
     for(let i=0;!cancelled&&i<10;i++){
       await pause(550+i*100);
       if(cancelled)break;
       try{
         const tab=await chrome.tabs.get(tabId);
-        if(tab.status!=='complete')continue;
+        if(tab.status!=='complete'){matches=0;continue;}
         if(!tab.url){issue='已跳转到未授权站点或登录页';break;}
         const expected=wanted==='products'?sellerPatterns.map(u=>new URL(u).hostname):[wanted==='search'?'s.1688.com':'detail.1688.com'];
         if(!expected.includes(new URL(tab.url).hostname)){issue='请在原页恢复到对应结果页';break;}
         const page=await scan(tabId,wanted==='products');
         if(page.issue)issue=page.issue;
         if(page.kind==='blocked')break;
-        if(page.kind!==wanted)continue;
-        if((wanted==='search'&&!page.offers?.length||wanted==='detail'&&page.issue)&&i<5)continue;
-        const key=wanted==='products'?fingerprint(page):JSON.stringify(page.offers);
-        if(wanted==='products'&&previous===key){issue='翻页后未发现新商品';continue;}
-        if(stable===key)return page;
+        const rows=wanted==='products'?page.products:page.offers;
+        if(page.kind!==wanted||!rows?.length||page.issue){matches=0;continue;}
+        if(wanted==='products'&&previous===fingerprint(page)){issue='翻页后未发现新商品';matches=0;continue;}
+        // Lazy title, price, image and SKU fields can arrive after identifiers.
+        const key=JSON.stringify(rows);
+        matches=stable===key?matches+1:1;
         stable=key;
-      }catch{issue='无法读取页面，请检查站点权限和页面状态';}
+        if(matches>=3)return page;
+      }catch{issue='无法读取页面，请检查站点权限和页面状态';matches=0;}
     }
   }while(!cancelled&&await promptRetry(tabId,issue));
   return {kind:'unknown',issue};
@@ -171,7 +182,7 @@ async function supplier(url,wanted){
   const page=await waitPage(tab.id,wanted);
   // Never close a user's existing tab, a verification page or a tab the user navigated away from.
   const current=await chrome.tabs.get(tab.id).catch(()=>null);
-  if(page.kind===wanted&&current&&!current.active&&current.url===url)
+  if(!cancelled&&page.kind===wanted&&!page.issue&&current&&!current.active&&current.url===url)
     await chrome.tabs.remove(tab.id).catch(()=>{});
   return page;
 }
@@ -181,15 +192,27 @@ async function submit(){
   state('正在生成 Excel','快照只发送到本机。');
   try{
     const reply=await local('submit',snapshot,session);
-    if(!reply.ok)throw Error('提交失败');
-    state('已生成本地报告','共 '+reply.summary.total+' 款。请在启动任务的命令行或 Agent 查看文件路径。');
-  }catch{state('本机接收失败','请下载快照保留结果。可另启一次本机任务，配对后选择“发送到本机”。');}
-  finally{session='';$('connection').textContent='本地快照模式';$('pairNote').textContent='再次生成 Excel 需新的配对码。';}
+    if(!reply.ok){
+      if(reply.state==='pipeline_failed')state('复核失败，快照已保存','请在本机任务中查看 JSON 路径，检查输入后离线复核。');
+      else if(reply.state==='excel_failed')state('Excel 导出失败，快照已保存','请在本机任务中查看 JSON 路径，检查 Python 和 Excel 依赖后离线导出。');
+      else if(reply.state==='snapshot_failed')state('本机未能写入快照','请立即下载快照，并检查本机输出目录的写入权限与剩余空间。');
+      else throw Error('提交失败');
+    }else state('已生成本地报告','共 '+reply.summary.total+' 款。请在启动任务的命令行或 Agent 查看文件路径。');
+  }catch(error){
+    if(error instanceof RangeError){
+      showDownloads();
+      $('pairNote').textContent='本次未提交，本机任务仍可在有效期内接收较小的新批次。';
+      return;
+    }
+    state('本机接收失败','请下载快照保留结果。可另启一次本机任务，配对后选择“发送到本机”。');
+  }
+  session='';$('connection').textContent='本地快照模式';$('pairNote').textContent='再次生成 Excel 需新的配对码。';
 }
 $('send').onclick=async()=>{if(!running){$('start').disabled=$('pair').disabled=true;try{await submit();}finally{$('start').disabled=$('pair').disabled=false;}}};
 $('start').onclick=async()=>{
   if(running)return;
   try{
+    clearBatch();
     const tabId=Number($('seller').value),opts=options();
     if(!tabId)throw Error('先打开卖家精灵美国站选品结果页，然后刷新列表');
     running=true;cancelled=false;
@@ -208,7 +231,7 @@ $('start').onclick=async()=>{
         for(const tab of await chrome.tabs.query({url:sellerPatterns,currentWindow:true})){
           if(tab.id===tabId||cancelled)continue;
           if(!/反查|流量|reverse asin|traffic/i.test(tab.title||''))continue;
-          try{pages.push(await scan(tab.id,true));}catch{ /* missing evidence stays missing */ }
+          try{pages.push(await scan(tab.id,true,'traffic'));}catch{ /* missing evidence stays missing */ }
         }
         return pages;
       }
@@ -216,14 +239,33 @@ $('start').onclick=async()=>{
     render(data,cancelled?'已停止并保留':'采集完成');
     if(session&&!cancelled)await submit();
     else $('send').hidden=!session;
-  }catch(error){state('本次任务未完成',error.message||'请检查标签页。');}
+  }catch(error){$('send').hidden=!(snapshot&&session);state('本次任务未完成',error.message||'请检查标签页。');}
   finally{running=false;$('start').disabled=$('config').disabled=$('pair').disabled=false;$('stop').disabled=true;}
 };
-$('save').onclick=()=>{
-  if(!snapshot)return;
+function download(data,name){
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'}));
-  a.download='sourcing-web-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
-};
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function showDownloads(){
+  if(!snapshot)return;
+  const base='sourcing-web-'+Date.now();
+  let parts;
+  try{parts=SourcingTransfer.splitSnapshot(snapshot);}
+  catch(error){
+    state('单款无法拆分',error.message+'。已请求保存原始备份，需减小数据后才能复核。');
+    return download(snapshot,base+'-oversize');
+  }
+  if(parts.length===1)return download(snapshot,base);
+  state('快照超过 8 MiB，已按商品拆分','请分别下载下方 '+parts.length+' 个文件，再逐份离线导出 Excel。每款的主图和货源保存在同一份文件中。');
+  $('parts').replaceChildren(...parts.map((part,i)=>{
+    const button=document.createElement('button');
+    button.textContent='下载第 '+(i+1)+' 份 · '+part.products.length+' 款';
+    button.onclick=()=>download(part,base+'-'+(i+1)+'-of-'+parts.length);
+    return button;
+  }));
+  $('parts').hidden=false;
+}
+$('save').onclick=showDownloads;
 $('refresh').onclick=refresh;
 refresh();

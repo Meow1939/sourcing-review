@@ -35,7 +35,7 @@
     keyword: '核心关键词|核心词|Main keyword|Core keyword',
     monthlySearch: '月搜索量|Monthly searches|Monthly search volume',
     price: '售价|价格|售价($)|价格($)|售价(USD)|价格(USD)|Price|Price($)|Price(USD)|Selling price',
-    rating: '评分|星级|评分星级|Rating|Star rating|Stars',
+    rating: '评分|评分值|星级|评分星级|Rating|Star rating|Stars',
     ratings: '评分数|评分人数|Ratings|Rating count',
     reviews: '文字评论数|评论数|评论数量|Reviews|Review count|Customer reviews',
     sales: '子ASIN近30天销量|近30天子ASIN销量|子体近30天销量|近30天子体销量|子ASIN近30日销量|子ASIN销量(近30天)|Child ASIN sales (last 30 days)|Child sales (last 30 days)',
@@ -180,19 +180,41 @@
       currency: price ? 'USD' : undefined, rating: rating && rating <= 5 ? rating : undefined,
       ratings: count(d.ratings), reviews: count(d.reviews), listed: date(d.listed),
       sales: count(d.sales), salesFloor, parentSales: count(d.parentSales), otherSales: count(d.otherSales),
+      childSalesHint: count(d.childSalesHint),
       sellerCountry: d.sellerCountry, seller: d.seller, fulfillment: d.fulfillment?.toUpperCase(),
-      fbaSize: d.fbaSize, fbaEstimate: usd(d.fbaEstimate), ...packaging(d), ...traffic(d)
+      fbaSize: d.fbaSize, fbaEstimate: usd(d.fbaEstimate), ...packaging(d), ...traffic(d), trafficPeriod: d.trafficPeriod
     });
   }
 
-  function tableRows(table) {
+  // Public product research table stacks two different metrics in one column.
+  // Keep the first rendered line only when it matches the primary metric.
+  const stacked = new Map([
+    ['产品信息数据解释', ['info']],
+    ['价格q&a', ['price', /^(?:US\$|USD|\$)\s*[\d,.]+$/i]],
+    ['评分数月新增', ['ratings', /^[\d,]+$/]],
+    ['评分留评率', ['rating', /^[0-5](?:\.\d+)?(?:\s*星)?$/]],
+    ['销量父增长率', ['parentSales', /^[\d,]+$/]],
+    ['子体销量子体销售额', ['childSalesHint', /^[\d,]+$/]],
+    ['fba毛利率', ['fbaEstimate', /^(?:US\$|USD|\$)\s*[\d,.]+$/i]],
+    ['配送买家运费', ['fulfillment', /^(?:FBA|FBM|AMZ)$/i]]
+  ]);
+  function column(label, recent) {
+    const pair = stacked.get(norm(label));
+    if (pair) {
+      const [key, primary] = pair;
+      return { key: key === 'childSalesHint' && recent ? 'sales' : key, primary };
+    }
+    if (norm(label) === '子体销量') return { key: recent ? 'sales' : 'childSalesHint' };
+    return field(label);
+  }
+  function tableRows(table, recent) {
     let fields = [], perKeyword = false;
     const output = [];
     for (const row of find(table, 'tr, [role="row"]')) {
       const cells = find(row, 'th, td, [role="columnheader"], [role="cell"], [role="gridcell"]');
       if (!cells.length) continue;
       if (cells.some(c => c.tagName === 'TH' || c.getAttribute('role') === 'columnheader')) {
-        fields = cells.map(c => field(rendered(c)));
+        fields = cells.map(c => column(rendered(c), recent));
         perKeyword = cells.some(c => /^(?:关键词|搜索词|keyword|searchterm)$/i.test(norm(rendered(c))));
         continue;
       }
@@ -205,6 +227,11 @@
           const first = lines(value)[0];
           if (first && !d.title && !asin(first) && !field(first) && !/[:：]/.test(first)) d.title = first;
         }
+        else if (fields[i]?.primary) {
+          const [first] = lines(value);
+          if (first && fields[i].primary.test(first)) put(d, fields[i], first);
+        }
+        else if (fields[i]?.key === 'listed' && date(lines(value)[0])) put(d, fields[i], lines(value)[0]);
         else put(d, fields[i], value);
       });
       output.push({ row, d, perKeyword });
@@ -217,7 +244,7 @@
     if (foreign.test(text)) return 'foreign';
     if (us.test(text)) return 'US';
   }
-  function read(document, location) {
+  function read(document, location, intent) {
     let url;
     try { url = new URL(location.href || location); } catch { return stop('无法识别页面地址'); }
     if (url.protocol !== 'https:' || !/^(?:(?:www|cn)\.)?sellersprite\.com$/.test(url.hostname)) return stop('请打开卖家精灵页面');
@@ -228,11 +255,19 @@
       return stop('请在卖家精灵页面完成登录或安全验证后重试', 'blocked');
     }
     const selectors = find(document, '.marketplace, .marketplace-selector, .country-selector, .site-selector, [role="combobox"]');
-    const selected = selectors.map(rendered).filter(s => /^(?:美国|US|USA|United States|英国|加拿大|德国|法国|日本|UK|GB|CA|DE|FR|JP|AU|ES|IT|IN|MX|BR|Canada|United Kingdom)$/i.test(s));
-    const site = market([body, ...selected.map(s => 'Marketplace: ' + s)].join('\n'));
-    if (site === 'foreign') return stop('页面含非美国站或多个站点，请切换到单一美国站');
+    const active = find(document, '[aria-selected="true"], [aria-checked="true"], .active, .is-active, .selected, .is-selected').map(rendered);
+    const recent = active.some(s => /^(?:最近|近)\s*30\s*天$|^last 30 days$/i.test(s)) &&
+      !active.some(s => /^20\d\d[-年/]\d{1,2}月?$/.test(s));
+    const selected = [...selectors.map(rendered), ...active].map(s => s.replace(/站$/, ''))
+      .filter(s => /^(?:美国|US|USA|United States|英国|加拿大|德国|法国|日本|意大利|西班牙|印度|墨西哥|UK|GB|CA|DE|FR|JP|AU|ES|IT|IN|MX|BR|Canada|United Kingdom)$/i.test(s));
+    // A complete marketplace switcher is navigation, never proof of the chosen country.
+    // Still require independent US evidence and keep explicit foreign selections blocking.
+    const content = body.replace(/美国站\s*日本站\s*英国站\s*德国站\s*法国站(?:\s*意大利站?\s*西班牙站?\s*加拿大站?\s*印度站?\s*墨西哥站?)?/g, '');
+    const site = market([content, ...selected.map(s => 'Marketplace: ' + s)].join('\n'));
+    if (site === 'foreign' || selected.some(s => !/^(美国|US|USA|United States)$/i.test(s)))
+      return stop('页面含非美国站或多个站点，请切换到单一美国站');
     const us = site === 'US';
-    const rows = find(document, 'table, [role="table"], [role="grid"], .el-table, .ant-table').flatMap(tableRows);
+    const rows = find(document, 'table, [role="table"], [role="grid"], .el-table, .ant-table').flatMap(t => tableRows(t, recent));
     const cards = find(document, 'article, .product-card, .product-item, .asin-card, .asin-item, [role="listitem"]');
     const products = new Map();
     for (const { row, d, perKeyword } of rows.concat(cards.map(row => ({ row, d: labelled(rendered(row)) })))) {
@@ -242,7 +277,7 @@
       if (!products.has(item.asin)) products.set(item.asin, item);
     }
     const lookup = /关键词反查|流量分析|流量来源|reverse asin|traffic analysis|traffic sources/i.test(body);
-    if (products.size && (!lookup || [...products.values()].some(p => p.price || p.category || p.sales != null))) {
+    if (intent !== 'traffic' && products.size && (!lookup || [...products.values()].some(p => p.price || p.category || p.sales != null))) {
       return { kind: 'products', products: Array.from(products.values()) };
     }
     const summary = labelled(body);
@@ -257,12 +292,13 @@
     }
     if (asin(summary.asin)) ids.add(asin(summary.asin));
     const metrics = totals.length === 1 ? traffic(totals[0].d) : traffic(summary);
-    if (us && ids.size === 1 && totals.length <= 1 && Object.keys(metrics).length && (lookup || !products.size)) {
+    const aligned = Array.from(products.keys()).every(id => ids.has(id));
+    if (us && aligned && ids.size === 1 && totals.length <= 1 && Object.keys(metrics).length && (lookup || !products.size)) {
       return { kind: 'traffic', products: [], asin: Array.from(ids)[0],
         traffic: compact({ ...metrics, trafficPeriod: totals[0]?.d.trafficPeriod || summary.trafficPeriod,
           trafficSource: 'SellerSprite US · visible page' }) };
     }
-    if (products.size && !Object.keys(metrics).length) return { kind: 'products', products: Array.from(products.values()) };
+    if (intent !== 'traffic' && products.size && !Object.keys(metrics).length) return { kind: 'products', products: Array.from(products.values()) };
     return stop(!us ? '未确认美国站，请显示站点或美国站商品链接' :
       '未识别商品结果或唯一子 ASIN 的流量汇总，请检查表头及页面加载状态');
   }

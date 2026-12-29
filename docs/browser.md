@@ -20,7 +20,7 @@ node bin/cli.cjs doctor
 
 ## 2. 跑一批
 
-**直接生成 Excel**　Windows 用户双击项目根目录的 [start-browser.cmd](../start-browser.cmd)，其他系统执行下面一条命令。保持终端打开，使用显示的一次性配对码，有效期 15 分钟。
+**直接生成 Excel**　Windows 用户双击项目根目录的 [start-browser.cmd](../start-browser.cmd)，其他系统执行下面一条命令。保持终端打开，在 15 分钟内完成首次配对。当前源码版配对成功后为该扩展预留 60 分钟采集时间。重复连接不会延长时限，一次提交后接收服务关闭。
 
 ```sh
 node bin/cli.cjs browser examples/browser.json
@@ -29,7 +29,7 @@ node bin/cli.cjs browser examples/browser.json
 1. 点击浏览器工具栏中的「Sourcing Review · 网页采集」。粘贴本机给出的 16 位配对码，点击「连接」。配对前先确认接收服务由自己在本机启动。配对成功后，任务参数会填入左栏。
 2. 选中卖家精灵美国站结果标签页。初次只选 1 页、最多 3 款、每组词最多 1 个货源。勾选需要的反查和主图。按 ASIN 指定中文检索词通常更容易对应目标规格。
 3. 点击「开始采集」。任务按页读取、按子 ASIN 去重、应用初筛，随后串行查询 1688。采集台和终端需保持打开。登录或验证提示出现时，点「查看原页」，本人处理后回采集台点击「继续」。也可选择跳过或停止并保留结果。
-4. 自动提交完成后，在终端读取 `excel.file` 和 `snapshot`。默认输出目录是用户主目录下的 `SourcingReview/reports`。每次以独立文件名写入，工作簿包含 11 个工作表。原始快照可以用于复算或补证。
+4. 自动提交完成后，在终端读取 `excel.file` 和 `snapshot`。默认输出目录是用户主目录下的 `SourcingReview/reports`。每次以独立文件名写入，工作簿包含 11 个工作表。导出器会重新打开生成的工作簿并核对商品、图片锚点和采购明细。用 `excel.audit` 查看商品数、已嵌主图数、货源行数及有价行数。该检查只核对导出内容与输入，仍需对照原网页确认同款。
 5. 如果提交时会话过期，点击「下载快照」。用下面的离线命令生成 Excel，或再次开启接收任务并重新配对，点击「发送到本机」。不要为重做报告重复访问平台。
 
 **不运行接收服务**　可以先跳过配对，使用扩展「下载快照」，再用实际下载的 `sourcing-web-*.json` 文件路径代替示例中的文件名。
@@ -45,7 +45,7 @@ node bin/cli.cjs pipeline snapshot.json --excel checked.xlsx --brief
 | 工具 | 参数 | 输出 |
 | --- | --- | --- |
 | `browser_start` | [任务参数示例](../examples/browser.json) | `state=waiting`、本地配对码、失效时间和默认配置 |
-| `browser_status` | `{}` | 等待、完成、过期、关闭或失败。完成时有 Excel 路径、快照路径、商品数、货源数和逐行缺项 |
+| `browser_status` | `{}` | 等待期间 `phase` 依次为 `waiting`（未配对）、`paired`（已连接，尚未提交）、`submitting`（正在保存）。完成时有 Excel 路径、快照路径、回读统计和逐行缺项 |
 | `browser_cancel` | `{}` | 关闭本机接收。正在采集的页面还需在扩展里停止，已生成文件保留 |
 
 可以直接给 Agent 以下指令
@@ -78,5 +78,6 @@ node bin/cli.cjs pipeline snapshot.json --excel checked.xlsx --brief
 
 - 标签页列表为空时，在同一窗口打开卖家精灵美国站结果，检查扩展的站点访问权限，再点击刷新。
 - 若网页仅有起价或跳转到其他货号，保持待核。核对详情页规格，必要时使用明确的商品编号重查。
-- `excel_failed` 表示 JSON 已经保留，修复 Excel 依赖后用 `pipeline` 重算。若体积超过上限，减少商品数、候选数或关闭主图。
+- `snapshot_failed` 表示文件未写入，请在采集页下载快照并检查本地目录。遇到 `pipeline_failed` 或 `excel_failed`，原始 JSON 已保存。检查数据或 Excel 环境后，可直接用 `pipeline` 复算。开始新任务前先保存所需结果，避免上批数据被清空。
+- 提交超过 8 MiB 时，扩展按 ASIN 提供分批下载按钮，逐份下载并执行离线命令。分批会保留每款的主图、货源和异常说明。单款仍超过上限时会标出 ASIN 并请求保存原始备份，须减小体积后再复核。
 - 业务快照、报告、登录截图和配对码请保留在本地。卸载时在扩展管理页移除扩展即可。

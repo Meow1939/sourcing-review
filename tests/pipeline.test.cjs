@@ -99,6 +99,33 @@ test('同款必须绑定同一货号、SKU、数量与证据，报价变更、�
   snap.evidence[asin].logo=true;
   assert.equal((await runPipeline(snap)).results[0].status,'reject');
 });
+test('只有线索或指定阶梯缺价时，保留原记录但不选中也不计价',async()=>{
+  for(const quote of [null,undefined,0,'0',-1,'待询价']){
+    const lead={...offer,minPrice:2,quote};
+    const result=await row({},{},lead);
+    assert.deepEqual(result.offers,[lead]);
+    assert.equal(result.selectedOffer,null);
+    assert.equal(result.input.quote,undefined);
+    assert.equal(result.order,null);
+    assert.equal(result.cost,null);
+    assert.equal(result.status,'pending');
+  }
+  assert.equal((await row({},{tierMin:100})).selectedOffer,null);
+  const onlyTier={...offer,quote:undefined,tiers:[{tierMin:25,quote:12}]};
+  const tier=await row({},{tierMin:25},onlyTier);
+  assert.equal(tier.selectedOffer.quote,12);
+  assert.equal(tier.cost,24);
+  const mismatch=await row({},{match:'mismatch'},onlyTier);
+  assert.equal(mismatch.selectedOffer,null);
+  assert.equal(mismatch.status,'replace');
+});
+test('两个来源都过线但流量数值冲突，其他证据齐全仍需待核',async()=>{
+  const trafficConflict={selection:{organicWords:2,paidWords:1},reverse:{organicWords:8,paidWords:2}};
+  const result=await row({trafficConflict});
+  assert.equal(result.status,'pending');
+  assert.ok(result.missing.includes('trafficSourceConflict'));
+  assert.deepEqual(result.product.trafficConflict,trafficConflict);
+});
 test('筛选边界、广告与自然口径、分组和缺证',async()=>{
   assert.deepEqual(screen(product),{missing:[],reasons:[]});
   for(const bad of [{price:60.01},{price:14.99},{sellerCountry:'US'},{listed:'2024-12-31'},

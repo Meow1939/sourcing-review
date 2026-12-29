@@ -2,7 +2,7 @@
 (function(root, create){
   if(typeof module==='object' && module.exports) module.exports=create(require('./rules.js'));
   else root.Harvest=create(root.SelectionRules);
-})(globalThis,function({screen}){
+})(globalThis,function({screen,amount}){
   const asinRE=/^[A-Z0-9]{10}$/;
   const idRE=/^[1-9]\d{0,19}$/;
   const clean=s=>String(s||'').trim().replace(/\s+/g,' ');
@@ -59,6 +59,9 @@
     }
     return [...seen.values()];
   }
+  const trafficValues=['organicWords','paidWords','organicTraffic','paidTraffic','spWords','trafficPeriod'];
+  const trafficFields=[...trafficValues,'trafficSource'];
+  const trafficView=source=>Object.fromEntries(trafficFields.filter(k=>source[k]!=null).map(k=>[k,source[k]]));
   function applyTraffic(products,pages,issues){
     for(const p of products){
       const hit=pages.filter(t=>t?.kind==='traffic'&&t.asin===p.asin&&t.traffic);
@@ -66,16 +69,22 @@
         issues.push({stage:'反查',asin:p.asin,message:hit.length?'多份反查页，未合并':'没有可唯一关联的反查页'});continue;
       }
       const traffic=hit[0].traffic;
-      const metrics=['organicWords','paidWords','organicTraffic','paidTraffic','spWords'];
-      const conflict=metrics.some(k=>traffic[k]!=null&&p[k]!=null&&p[k]!==traffic[k]);
-      if(conflict){
-        for(const k of metrics)delete p[k];
-        issues.push({stage:'反查',asin:p.asin,message:'选品页与反查页数据冲突，未合并流量值'});
+      const conflicts=trafficValues.filter(k=>traffic[k]!=null&&p[k]!=null&&p[k]!==traffic[k]);
+      if(conflicts.length){
+        // Keep both observations intact. A hard failure from either page must
+        // still stop sourcing, without forming new ratios across the pages.
+        const selection=trafficView(p), reverse=trafficView(traffic);
+        p.trafficConflict={selection,reverse};
+        const useReverse=!screen(selection).reasons.length&&screen(reverse).reasons.length>0;
+        if(useReverse){
+          for(const k of trafficFields)delete p[k];
+          Object.assign(p,reverse);
+        }
+        issues.push({stage:'反查',asin:p.asin,message:'选品页与反查页数据冲突（'+conflicts.join('、')+
+          '），未混合数值。当前列展示'+(useReverse?'反查页':'选品页')+'，两份原值均在快照中'});
         continue;
       }
-      for(const k of [...metrics,'trafficPeriod','trafficSource']){
-        if(traffic[k]!=null)p[k]=traffic[k];
-      }
+      Object.assign(p,trafficView(traffic));
     }
   }
   async function collect(opts,io){
@@ -107,7 +116,6 @@
     const snapshot={mode:'snapshot',products,offers,evidence,
       capture:{channel:'browser',collectedAt:new Date().toISOString(),issues}};
     io.progress?.(snapshot,'已读取 '+products.length+' 款');
-    let bytes=0;
     for(const p of products){
       const {asin}=p;
       if(stopped())break;
@@ -115,8 +123,9 @@
       if(images&&p.imageUrl){
         try {
           const image=await io.image(p.imageUrl);
-          if(image&&bytes+image.length<5600000){p.imageBase64=image;bytes+=image.length;}
-          else warn('主图','图片总量已满或地址不受支持',asin);
+          // Bound each thumbnail. The transfer module splits large batches by ASIN.
+          if(typeof image==='string'&&image.length&&image.length<=512*1024)p.imageBase64=image;
+          else warn('主图','主图无法读取或单张缩略图超过上限',asin);
         }catch{warn('主图','未能取得主图',asin);}
       }
       if(!suppliers||stopped()||screen(p).reasons.length)continue;
@@ -125,10 +134,12 @@
       io.progress?.(snapshot,'查找 '+asin+' 的候选');
       let hits=[];
       if(cache.has(term)){
-        offers[asin]=cache.get(term).map(o=>({...o}));
-        if(!offers[asin].length)warn('1688','该检索词没有可用结果',asin);
+        const saved=cache.get(term);
+        offers[asin]=saved.rows.map(o=>({...o}));
+        for(const message of saved.warnings)warn('1688',message,asin);
         continue;
       }
+      const issueStart=issues.length;
       try{
         if(term.startsWith('#'))hits=[{offerId:term.slice(1),url:detailURL(term.slice(1))}];
         else{
@@ -153,13 +164,26 @@
             offers[asin].push({...hit,detailError:'仅保留搜索线索'});continue;
           }
           if(page.issue)warn('1688',page.issue,asin);
-          for(const row of details)offers[asin].push({...hit,...row,offerId:hit.offerId,url:hit.url,quotedAt:new Date().toISOString()});
+          let incomplete=false;
+          for(const row of details){
+            const lead={...hit,...row,offerId:hit.offerId,url:hit.url,title:row.title||hit.title};
+            if(!row.detailError&&!row.soldOut&&(!row.currency||/^(CNY|RMB)$/i.test(row.currency))&&
+               amount(row.quote)&&+row.quote>0){
+              lead.quotedAt=new Date().toISOString();
+            }else{
+              delete lead.quotedAt;
+              delete lead.quote;
+              lead.detailError=row.detailError||page.issue||'未取得有效规格报价，仅保留线索';
+              incomplete=true;
+            }
+            offers[asin].push(lead);
+          }
+          if(incomplete&&!page.issue)warn('1688','部分详情没有有效规格报价，仅保留线索',asin);
         }
-        cache.set(term,offers[asin]);
       }catch(error){
         warn('1688',error.message||'查询失败',asin);
-        cache.set(term,[]);
       }
+      cache.set(term,{rows:offers[asin],warnings:issues.slice(issueStart).map(i=>i.message)});
     }
     if(stopped())warn('任务','已停止，保留成功采集的部分');
     io.progress?.(snapshot,'已完成本次采集');

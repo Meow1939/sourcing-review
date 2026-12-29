@@ -4,7 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>网页采集 · Sourcing Review</title>
   <link rel="stylesheet" href="capture.css">
-  <script defer src="rules.js"></script><script defer src="harvest.js"></script><script defer src="capture.js"></script>
+  <script defer src="rules.js"></script><script defer src="harvest.js"></script>
+  <script defer src="transfer.js"></script><script defer src="capture.js"></script>
 </head>
 <body>
 <header><b><span class="brand">≋</span> Sourcing Review</b><span>网页采集　/　v0.4.0</span><span id="connection">本地快照模式</span></header>
@@ -35,6 +36,7 @@
   <div class="actions"><button id="start" class="primary">开始采集</button><button id="stop" disabled>停止并保留</button><button id="save" disabled>下载快照</button><button id="send" hidden>发送到本机</button></div>
   <div class="status" aria-live="polite"><b id="state">等待开始</b><p id="message">选择左侧标签页，确认任务后开始。请保持此页面打开。</p>
   <div class="actions" id="paused" hidden><button id="focus">查看原页</button><button id="resume" class="primary">继续</button><button id="skip">跳过此页</button></div></div>
+  <div id="parts" class="actions" hidden></div>
   <div class="stats"><div>已读取<b id="total">0</b></div><div>初筛排除<b id="reject">0</b></div><div>货源记录<b id="offers">0</b></div><div>异常<b id="issues">0</b></div></div>
   <table><thead><tr><th>ASIN / 商品</th><th>售价</th><th>初筛</th><th>货源</th></tr></thead><tbody id="rows"></tbody></table>
   <p id="empty">结果会逐步显示。候选报价仍需核实型号、材质、配件和每套件数。</p><div id="notes"></div>

@@ -208,8 +208,9 @@ def build(data):
     traffic = table(book, "流量核查", "流量按来源原值展示。仅在同站点、同子 ASIN、同来源和同周期下进行比较。",
                     ["子 ASIN", "商品名称", "自然词数", "广告词数", "自然占比", "广告占比", "统计周期", "来源",
                      "子体月销", "父体月销", "卖家登记地", "配送", "行标识",
-                     "其他销量线索", "月销口径", "销量下限", "广告词线索（spWords）"],
-                    [18, 28, 14, 14, 15, 15, 27, 38, 16, 16, 18, 20, 18, 22, 24, 16, 30])
+                     "其他销量线索", "月销口径", "销量下限", "广告词线索（spWords）",
+                     "冲突时 · 选品页原值", "冲突时 · 反查页原值", "子体销量线索（周期待核）"],
+                    [18, 28, 14, 14, 15, 15, 27, 38, 16, 16, 18, 20, 18, 22, 24, 16, 30, 50, 50, 27])
     ads = table(book, "广告明细", "金额单位为美元。按有效词顺序记录周峰，空白待核。五词合计除以售价，与利润中的广告预算分列。",
                 ["子 ASIN", "商品名称", "售价 $", "已核词数", "已核峰值合计 $", "五词占比", "占比上限",
                  "周峰 1", "周峰 2", "周峰 3", "周峰 4", "周峰 5", "原始词证据", "行标识"],
@@ -263,10 +264,12 @@ def build(data):
             row(issues, ["主图嵌入", asin, problem + " · " + text(first(key, name))])
         else:
             pictures += 1
+        conflict = p.get("trafficConflict") if isinstance(p.get("trafficConflict"), dict) else {}
         row(traffic, [*ident, p.get("organicWords"), p.get("paidWords"), p.get("organicTraffic"), p.get("paidTraffic"),
                       first(p.get("trafficPeriod"), p.get("period")), first(p.get("trafficSource"), item.get("source")),
                       p.get("sales"), p.get("parentSales"), p.get("sellerCountry"), p.get("fulfillment"), key,
-                      p.get("otherSales"), p.get("monthlySalesScope"), p.get("salesFloor"), p.get("spWords")],
+                      p.get("otherSales"), p.get("monthlySalesScope"), p.get("salesFloor"), p.get("spWords"),
+                      conflict.get("selection"), conflict.get("reverse"), p.get("childSalesHint")],
             {5: "0.00%", 6: "0.00%"})
         peaks = x.get("peaks") or []
         if not isinstance(peaks, list) or len(peaks) > 5:
@@ -316,6 +319,63 @@ def build(data):
     return book
 
 
+def verify_browser(payload, data):
+    """Read back the serialized browser report before creating the destination file."""
+    payload.seek(0)
+    book = openpyxl.load_workbook(payload)
+    pictures = quotes = offer_count = 0
+    expected = data["results"]
+
+    def check(ok, label):
+        if not ok:
+            raise ValueError("网页报告回读核验失败，" + label)
+
+    def equal(value, original):
+        if isinstance(original, (int, float)) and isinstance(value, (int, float)):
+            return math.isclose(value, original, rel_tol=1e-12)
+        return value == (None if original == "" else original)
+
+    try:
+        for code, (title, _) in STATES.items():
+            sheet = book[title]
+            records = [(i, r) for i, r in enumerate(expected, 1) if r["status"] == code]
+            check(sheet.max_row == 4 + len(records), title + " 行数不符")
+            anchors = Counter((img.anchor._from.row + 1, img.anchor._from.col + 1) for img in sheet._images)
+            for n, (rank, record) in enumerate(records, 5):
+                asin = record["asin"]
+                check(sheet.cell(n, 1).value == rank and sheet.cell(n, 4).value == asin, title + " ASIN 错位")
+                price = first(record["input"].get("price"), record["product"].get("price"))
+                check(equal(sheet.cell(n, 9).value, price), asin + " 售价不符")
+                cost = record.get("cost") if record["input"].get("match") == "verified" else None
+                check(equal(sheet.cell(n, 17).value, cost), asin + " 同款成本不符")
+                embedded = book["核验依据"].cell(rank + 4, 7).value == "已嵌入"
+                check(anchors.pop((n, 2), 0) == int(embedded), asin + " 主图位置或数量不符")
+                pictures += int(embedded)
+            check(not anchors, title + " 存在未关联图片")
+        offers = book["采购核价"]
+        for n, record in enumerate(expected, 5):
+            asin = record["asin"]
+            for title in ("核验依据", "流量核查", "广告明细", "海运利润"):
+                check(book[title].cell(n, 1).value == asin, title + " ASIN 错位")
+            for chosen, _, offer in variants(record):
+                offer_count += 1
+                invoice = {1: asin, 3: "是" if chosen else "否", 4: text(offer.get("offerId")),
+                           5: text(offer.get("skuId")), 7: offer.get("quote"), 11: offer.get("moq"),
+                           13: offer.get("minPrice"), 18: offer.get("url"), 20: offer.get("quotedAt")}
+                check(all(equal(offers.cell(4 + offer_count, col).value, value) for col, value in invoice.items()),
+                      asin + " 规格、报价或货源关联不符")
+                amount = offer.get("quote")
+                if not offer.get("soldOut") and not offer.get("detailError") and isinstance(amount, (float, int)):
+                    quotes += int(amount > 0)
+        check(offers.max_row == 4 + offer_count, "货源行数不符")
+        stats = dict(book["复核汇总"].iter_rows(min_row=5, max_col=2, values_only=True))
+        check(stats.get("主图") == pictures and stats.get("货源") == offer_count and
+              stats.get("商品") == len(expected), "商品、主图或货源数量与汇总不符")
+        return {"products": len(expected), "pictures": pictures, "offerRows": offer_count, "pricedRows": quotes}
+    finally:
+        book.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -328,12 +388,16 @@ def main():
     payload = sys.stdin.buffer.read(limit + 1)
     if len(payload) > limit:
         raise ValueError("报告超过 128 MiB，请分批处理。")
-    book = build(json.loads(payload.decode("utf-8-sig")))
+    data = json.loads(payload.decode("utf-8-sig"))
+    book = build(data)
     output = io.BytesIO()
     book.save(output)
+    result = {"file": str(path), "sheets": len(book.worksheets)}
+    if data.get("mode") == "snapshot" and data.get("capturedAt"):
+        result["audit"] = verify_browser(output, data)
     with path.open("xb") as stream:
         stream.write(output.getbuffer())
-    print(json.dumps({"file": str(path), "sheets": len(book.worksheets)}))
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":

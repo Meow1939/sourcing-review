@@ -16,6 +16,8 @@ Local-first sourcing review for Amazon US and 1688. One calculation engine for a
 2. 按下节准备 Node.js 和 Python 依赖。Windows 用户双击 [start-browser.cmd](start-browser.cmd)，其他系统运行 `node bin/cli.cjs browser examples/browser.json`。Agent 可直接调用 MCP 的 `browser_start`，无需同时运行 CLI。
 3. 点击扩展图标，填写一次性配对码，选择选品页，核对检索词并开始。程序按 ASIN 去重、初筛、查找 1688 货源，再由本机生成快照和 Excel。用 `browser_status` 获取结果。也可仅下载 JSON 后离线导出。
 
+使用当前源码时，更新后请在扩展管理页重新加载并打开新的采集页。Agent 可通过 `browser_status.phase` 区分等待配对、已连接和正在提交。导出完成后用 `excel.audit` 核对商品、主图和有价规格行数。若仅有起价或缺少规格依据，先在「采购核价」核实原始链接。
+
 [安装与配对教程](docs/browser.md) · [卖家精灵网页字段](docs/browser-seller.md) · [1688 报价规则](docs/browser-supplier.md) · [独立扩展压缩包](https://github.com/Meow1939/sourcing-review/releases/download/v0.4.0/sourcing-browser-v0.4.0.zip)
 
 ## 一次运行生成 11 张工作表

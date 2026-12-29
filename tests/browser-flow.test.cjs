@@ -69,6 +69,65 @@ test('翻页、重复子体、初筛、同词共用搜索、反查与商品编�
   assert.equal(r.results[2].offers.length,0);
   assert.ok(r.capturedAt);
 });
+test('反查冲突不混合不同来源，任一页面已触发的淘汰项继续阻止寻源',async()=>{
+  for(const [selection,reverse,expected] of [
+    [{organicWords:8,paidWords:15},{organicWords:4,paidWords:10},'selection'],
+    [{organicWords:8,paidWords:15},{organicWords:14,paidWords:10},'selection'],
+    [{organicTraffic:0.7,paidTraffic:0.3,paidWords:1},{organicTraffic:0.3,paidTraffic:0.7},'reverse'],
+    [{organicWords:10,paidWords:5},{organicWords:6,spWords:6},'reverse']
+  ]){
+    let calls=0;
+    const job=await collect(opts,{
+      seller:async()=>list(product(1,selection)),
+      traffic:async()=>[{kind:'traffic',asin:product(1).asin,traffic:reverse}],
+      supplier:async()=>{calls++;return search;}
+    });
+    const p=job.products[0];
+    assert.equal(calls,0);
+    assert.deepEqual(p.trafficConflict,{selection,reverse});
+    for(const k of new Set([...Object.keys(selection),...Object.keys(reverse)]))
+      assert.equal(p[k],p.trafficConflict[expected][k]);
+    assert.match(job.capture.issues[0].message,/冲突/);
+    const [r]=(await runPipeline(JSON.parse(JSON.stringify(job)))).results;
+    assert.equal(r.status,'reject');
+    assert.ok(r.missing.includes('trafficSourceConflict'));
+  }
+});
+test('不同流量周期的零散指标不能拼接成一次淘汰',async()=>{
+  const job=await collect({...opts,suppliers:false},{
+    seller:async()=>list(product(1,{organicWords:5,trafficPeriod:'30天'})),
+    traffic:async()=>[{kind:'traffic',asin:product(1).asin,traffic:{paidWords:8,trafficPeriod:'7天'}}]
+  });
+  assert.equal(job.products[0].paidWords,undefined);
+  assert.equal(job.products[0].trafficPeriod,'30天');
+  assert.equal(job.products[0].trafficConflict.reverse.paidWords,8);
+  assert.equal((await runPipeline(job)).results[0].status,'pending');
+});
+test('未取得有效规格价的详情只保留线索，重复检索不添加采价时间或选中标记',async()=>{
+  const hit={...search.offers[0],title:'检索线索'};
+  for(const row of [{},{quote:0},{quote:-1},{quote:2,currency:'USD'},{quote:5,soldOut:true}]){
+    const job=await collect({...opts,traffic:false},{
+      seller:async()=>list(product(1),product(2)),
+      supplier:async(u,type)=>type==='search'?{kind:'search',offers:[hit]}:
+        {kind:'detail',offers:[{offerId:hit.offerId,title:'',moq:7,quotedAt:'stale',...row}],issue:'需展开规格'}
+    });
+    const report=await runPipeline(job);
+    for(const result of report.results){
+      assert.equal(result.selectedOffer,null);
+      assert.equal(result.input.quote,undefined);
+      const [lead]=result.offers;
+      assert.equal(lead.title,hit.title);
+      assert.equal(lead.minPrice,hit.minPrice);
+      assert.equal(lead.moq,7);
+      assert.equal(lead.quote,undefined);
+      assert.equal(lead.quotedAt,undefined);
+      assert.match(lead.detailError,/展开规格/);
+    }
+  }
+  const [r]=(await runPipeline(await sample())).results;
+  assert.equal(r.selectedOffer.quote,15);
+  assert.ok(Number.isFinite(Date.parse(r.selectedOffer.quotedAt)));
+});
 test('验证、详情跳过、货号跳转及重复反查绝不产生同款价',async()=>{
   await assert.rejects(collect(opts,{seller:async()=>({kind:'blocked',issue:'请登录'})}),/请登录/);
   const job=await collect({traffic:true,queries:{DEMO000001:'#12345'}},{
@@ -114,6 +173,7 @@ test('网页合成快照通过真实本机回环服务写出 Excel 与可离线�
   assert.equal(response.ok,true);
   assert.equal(response.excel,undefined);
   assert.equal(out.excel.sheets,11);
+  assert.deepEqual(out.excel.audit,{products:2,pictures:0,offerRows:1,pricedRows:1});
   assert.equal(out.summary.total,2);
   assert.deepEqual((await runPipeline(JSON.parse(fs.readFileSync(out.snapshot,'utf8')))).summary,out.summary);
   assert.equal(fs.readFileSync(out.excel.file).subarray(0,2).toString(),'PK');
