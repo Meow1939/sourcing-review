@@ -54,6 +54,8 @@ node bin/cli.cjs pipeline snapshot.json --excel checked.xlsx --brief
 
 `browser_start` 只提供任务参数并等待本人在浏览器确认。不会暗中启动网页操作。MCP 服务在连接断开后关闭本机接收。一个端口同时只接收一批，不要同时启动 CLI 和 MCP 两份任务。
 
+**判断本次是否取得两端数据**　`completed` 只表示已生成报告。检查 `coverage.capturedDuringSession` 判断网页快照时间是否在接收任务启动与提交之间。查看 `coverage.withBoth` 和 `coverage.withMoq` 统计本次同时有美区售价及 1688 规格报价的 ASIN 数，以及其中有起订量的数量。`coverage.rows` 按子 ASIN 列出明细。同词共用货源按涉及的 ASIN 计数，旧报价、搜索起价、售罄或货号不一致的记录不计入。这些检查使用本机时间和网页字段，不能验证商品同款或证明来源真实性。
+
 ## 4. 任务与证据
 
 | 参数 | 含义 |

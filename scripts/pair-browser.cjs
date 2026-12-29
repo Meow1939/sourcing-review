@@ -28,6 +28,12 @@ async function main(){
       const {pictures,offerRows,pricedRows}=result.excel.audit;
       console.log('  回读核对    主图 '+pictures+' 张，货源 '+offerRows+' 行，其中 '+pricedRows+' 行有规格价。');
     }
+    if(result.coverage){
+      const {capturedDuringSession,currentListings,withBoth,withMoq}=result.coverage;
+      if(!capturedDuringSession)console.log('  注意    快照时间位于本次接收时段之外，请按已有数据复核。');
+      console.log('  本次采集    '+currentListings+' 款有美国站售价，'+withBoth+' 款另有 1688 规格价，其中 '+withMoq+' 款含起订量。');
+      if(!withBoth)console.log('  尚未取得同一 ASIN 的两端新报价，不能据此认定本次采集已跑通。');
+    }
     console.log('\n  共 '+total+' 款，已通过 '+pass+'，待核 '+pending+'，未达标 '+reject+'，换货源 '+replace+'。');
     console.log('  请在工作簿中查看采集异常与缺少的证据。\n');
   }else{

@@ -6,7 +6,7 @@ const path=require('node:path');
 const os=require('node:os');
 const vm=require('node:vm');
 const {collect,validate,searchURL,detailURL}=require('../browser/harvest.js');
-const {saveJob}=require('../lib/browser-jobs.cjs');
+const {saveJob,coverage}=require('../lib/browser-jobs.cjs');
 const {runPipeline}=require('../lib/pipeline.cjs');
 const {hasExcel}=require('../lib/export.cjs');
 const {startBridge}=require('../lib/browser-bridge.cjs');
@@ -158,6 +158,31 @@ test('浏览器提交入口只接受未核的网页快照，不允许被切换�
   await assert.rejects(callAgentTool('browser_start',{path:'file'}));
   await assert.rejects(callAgentTool('browser_status',{directory:'test'}));
 });
+test('新增的售价与规格价须属于同一款，本机重发不能充作新采集',()=>{
+  const started=Date.parse('2026-10-02T10:00:00Z'), received=started+60000;
+  const when=new Date(started+1000).toISOString();
+  const before=new Date(started-1000).toISOString();
+  const row=(n,p={},o={})=>{
+    const source=product(n,p);
+    return {asin:source.asin,product:{currency:'USD',checkedAt:when,url:'https://www.amazon.com/dp/'+source.asin,...source},
+      offers:[{...offer,currency:'CNY',quotedAt:when,...o}]};
+  };
+  const r={capturedAt:when,results:[
+    row(1),row(2,{checkedAt:before}),row(3,{},{quotedAt:before}),row(4,{},{quote:undefined,minPrice:2}),
+    row(5,{},{url:'https://detail.1688.com/offer/98.html'}),row(6,{},{moq:null}),row(7,{},{soldOut:true}),
+    row(8,{},{quotedAt:new Date(received+1000).toISOString()}),row(9,{},{skuId:'',sku:'  '})
+  ]};
+  const c=coverage(r,started,received);
+  assert.equal(c.currentListings,8);
+  assert.equal(c.currentQuotes,3);
+  assert.equal(c.withBoth,2);
+  assert.equal(c.withMoq,1);
+  assert.ok(c.capturedDuringSession);
+  const replay=coverage(r,received+5000,received+10000);
+  assert.equal(replay.withBoth,0);
+  assert.equal(replay.capturedDuringSession,false);
+});
+
 test('网页合成快照通过真实本机回环服务写出 Excel 与可离线复核的 JSON',async t=>{
   if(!hasExcel())return t.skip('Python Excel environment unavailable');
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sourcing-web-'));
