@@ -4,11 +4,19 @@
 
 Local-first sourcing review for Amazon US and 1688. One calculation engine for a browser workbench, CLI, MCP, and optional Excel reports. Fully open source under MIT.
 
-[下载源码和采集器](https://github.com/Meow1939/sourcing-review/releases/latest/download/sourcing-review-v0.3.0.zip) · [下载离线网页版](https://github.com/Meow1939/sourcing-review/releases/latest/download/sourcing-review.html) · [自动采集教程](docs/pipeline.md) · [Agent 接入](docs/agents.md) · [任务清单](docs/roadmap.md) · [English](docs/en.md)
+[下载源码和采集器](https://github.com/Meow1939/sourcing-review/releases/download/v0.4.0/sourcing-review-v0.4.0.zip) · [已登录浏览器采集](docs/browser.md) · [下载离线网页版](https://github.com/Meow1939/sourcing-review/releases/download/v0.4.0/sourcing-review.html) · [Agent 接入](docs/agents.md) · [任务清单](docs/roadmap.md) · [English](docs/en.md)
 
 ![离线工作台界面示意，层板支架每套采购上限与成本均为 30 元](docs/workbench.svg)
 
-**MIT 开源，全部功能免费。** 本地复核无需账号或 API Key，无遥测。卖家精灵及 1688 的在线数据需对应平台授权，可能消耗外部额度。v0.3 的两个适配器已通过合成响应联调，尚未完成真实账号取数验收。
+**MIT 开源，全部功能免费。** v0.4 浏览器采集预览版通过已登录的 Chrome / Edge 读取网页，使用现有网页权限，无需付费 API。项目不读取 Cookie，不代为登录或解决验证码。也保留离线复核和独立的可选官方接口。网页解析与报告已做离线测试，实际登录页仍待验收。
+
+## 使用浏览器里的登录状态
+
+1. 将解压后包含 [manifest.json](browser/manifest.json) 的 `browser` 目录加载为 Chrome 或 Edge 扩展。在同一浏览器登录卖家精灵和 1688，打开美国站的选品结果页。
+2. 按下节准备 Node.js 和 Python 依赖。Windows 用户双击 [start-browser.cmd](start-browser.cmd)，其他系统运行 `node bin/cli.cjs browser examples/browser.json`。Agent 可直接调用 MCP 的 `browser_start`，无需同时运行 CLI。
+3. 点击扩展图标，填写一次性配对码，选择选品页，核对检索词并开始。程序按 ASIN 去重、初筛、查找 1688 货源，再由本机生成快照和 Excel。用 `browser_status` 获取结果。也可仅下载 JSON 后离线导出。
+
+[安装与配对教程](docs/browser.md) · [卖家精灵网页字段](docs/browser-seller.md) · [1688 报价规则](docs/browser-supplier.md) · [独立扩展压缩包](https://github.com/Meow1939/sourcing-review/releases/download/v0.4.0/sourcing-browser-v0.4.0.zip)
 
 ## 一次运行生成 11 张工作表
 
@@ -20,7 +28,7 @@ node bin/cli.cjs doctor
 node bin/cli.cjs pipeline demo --excel demo.xlsx --brief
 ```
 
-打开 [完整示例报告](https://github.com/Meow1939/sourcing-review/releases/latest/download/pipeline-demo.xlsx)。8 款合成商品分为已通过、待核、换货源和未达标各 2 款。明细表保留流量、广告、海运、报价、证据和采集异常。可[从历史工作簿导入](docs/import-selection.md)，也可按 [JSON 快照](examples/snapshot.json) 离线补证。
+打开 [完整示例报告](https://github.com/Meow1939/sourcing-review/releases/download/v0.4.0/pipeline-demo.xlsx)。8 款合成商品分为已通过、待核、换货源和未达标各 2 款。明细表保留流量、广告、海运、报价、证据和采集异常。可[从历史工作簿导入](docs/import-selection.md)，也可按 [JSON 快照](examples/snapshot.json) 离线补证。
 
 | 步骤 | 输入与输出 |
 | --- | --- |
@@ -30,7 +38,7 @@ node bin/cli.cjs pipeline demo --excel demo.xlsx --brief
 | 4. 复算 | 依据每套件数、两季平台费和海运计算成本上限，单独处理广告预算与五词周峰占比 |
 | 5. 交付 | [图文 Excel](docs/pipeline-excel.md) 按 ASIN 关联主图、证据和候选货源。可同步保存 JSON 快照和报告 |
 
-**Agent 试跑**　按 [MCP 配置](docs/agents.md) 注册工具后，先调用 `sourcing_status`，再调用 `run_sourcing` 并传入 `{"mode":"demo","exportExcel":true,"brief":true}`。输出的 `excel.file` 是本机工作簿路径。真实任务请先阅读[密钥配置、联网开关和额度说明](docs/pipeline.md)，再用工作台的 `/collect` 生成参数。
+**Agent 试跑**　按 [MCP 配置](docs/agents.md) 注册工具后，先调用 `sourcing_status`，再调用 `run_sourcing` 并传入 `{"mode":"demo","exportExcel":true,"brief":true}`。输出的 `excel.file` 是本机工作簿路径。真实任务优先按 `/collect` 查看浏览器采集步骤。另有[官方 API 接入说明](docs/pipeline.md)，仅在主动配置后使用，可能消耗平台额度。
 
 ## 30 秒上手
 
@@ -63,7 +71,7 @@ node bin/cli.cjs schema
 ```
 
 - **Codex / Claude Code** 可从仓库内的 `$sourcing-review` 或 `/sourcing-review` Skill 开始。没有 MCP 时也可直接调用 CLI，支持 `review -` 从 stdin 输入。
-- **MCP** 以 `node bin/cli.cjs mcp` 启动本地 stdio 服务。只读工具 `review_batch` 接受 `{"rows":[...]}`，不发起网络请求。另有 `sourcing_status`、`seller_search`、`find_1688` 和 `run_sourcing`。联网能力默认关闭。
+- **MCP** 以 `node bin/cli.cjs mcp` 启动本地 stdio 服务。只读工具 `review_batch` 接受 `{"rows":[...]}`，不发起网络请求。`browser_start`、`browser_status`、`browser_cancel` 管理本机网页任务。另有 `sourcing_status`、`seller_search`、`find_1688` 和 `run_sourcing`。官方 API 联网能力默认关闭。
 - **其他程序** 可直接 `require('./review.js').reviewBatch(rows)`。每次 1–1,000 条。网页文件和 CLI 输入最多 8 MiB，MCP 按每条请求限制 8 MiB。大批次建议保留在本机跑 CLI。
 
 复制给 Agent 的示例任务
@@ -87,11 +95,11 @@ node bin/cli.cjs schema
 
 ## 文件与数据
 
-[下载 Excel 输入模板](https://github.com/Meow1939/sourcing-review/releases/latest/download/input-template.xlsx) · [查看合成示例报告](https://github.com/Meow1939/sourcing-review/releases/latest/download/example-report.xlsx)
+[下载 Excel 输入模板](https://github.com/Meow1939/sourcing-review/releases/download/v0.4.0/input-template.xlsx) · [查看合成示例报告](https://github.com/Meow1939/sourcing-review/releases/download/v0.4.0/example-report.xlsx)
 
 - [JSON 输入示例](examples/batch.json) · [CSV 模板](examples/input.csv) · [JSON Schema](schema.json)。缺少费用时留空，已核实免费才填 0。百分数 35 表示 35%。
 - **Excel 适配器** 需要 Python 3.10+、openpyxl 3.1+ 和 Node.js。使用 `python tools/excel_bridge.py template input.xlsx` 建表，再用 `python tools/excel_bridge.py review input.xlsx result.xlsx` 生成汇总及四类分表。[Excel 说明](docs/excel.md)
-- v0.3 通过授权接口采集，保留批内去重。主图 Logo 判断、逐款同款确认、红线周峰取值仍需提供证据。凭证、真实采购价、快照和报表应保留在仓库外。连接外部模型前检查客户端的数据处理设置。
+- 网页和授权接口均支持批内去重。主图 Logo 判断、逐款同款确认、红线周峰取值仍需提供证据。凭证、真实采购价、快照和报表应保留在仓库外。连接外部模型前检查客户端的数据处理设置。
 
 ## 开发与验证
 

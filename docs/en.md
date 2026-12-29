@@ -2,9 +2,11 @@
 
 Check the maximum affordable sourcing cost of an Amazon US sales unit against a supplier's pack quote. Free, MIT licensed, no sign-in, no telemetry. All sample rows are synthetic.
 
-[Download the offline app](https://github.com/Meow1939/sourcing-review/releases/latest/download/sourcing-review.html) or open `index.html` in a checkout. The workbench currently uses Simplified Chinese. Export an input snapshot before reloading. The single HTML file contains the browser app only.
+[Download the offline app](https://github.com/Meow1939/sourcing-review/releases/download/v0.4.0/sourcing-review.html) or open `index.html` in a checkout. The workbench currently uses Simplified Chinese. Export an input snapshot before reloading. The single HTML file contains the browser app only.
 
 ## For agents
+
+Version 0.4 adds a [Chrome / Edge extension](browser.md) for signed-in pages. Load the unpacked `browser` folder. Open the US product results tab in SellerSprite. Run `node bin/cli.cjs browser examples/browser.json` or use the MCP tool `browser_start`. Enter the one-time pairing code in the extension and confirm collection there. Use `browser_status` or `browser_cancel` in the same MCP session. This workflow does not require paid APIs or read cookies. It has been tested against local page fixtures. Authenticated pages still require field verification.
 
 Version 0.3 includes an [end-to-end sourcing pipeline](pipeline.md). Run `node bin/cli.cjs doctor` and `node bin/cli.cjs pipeline demo --excel demo.xlsx --brief`. For the full Excel report install Python 3.10+, openpyxl 3.1+ and Pillow 10+. The offline HTML can prepare a job with `/collect`. Execute it with the full checkout.
 

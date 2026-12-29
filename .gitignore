@@ -20,6 +20,8 @@ credentials*
 !examples/batch.json
 !examples/live.json
 !examples/snapshot.json
+!browser/manifest.json
+!examples/browser.json
 *.jsonl
 *.ndjson
 .coverage/

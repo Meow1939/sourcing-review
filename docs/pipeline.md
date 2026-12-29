@@ -1,10 +1,12 @@
 # 从选品到 Excel
 
+使用现有网页登录时，请先看 [浏览器扩展路径](browser.md)。该路径独立于下文的官方 API，不需要设置平台密钥。
+
 `run_sourcing` 和 `node bin/cli.cjs pipeline` 共用一套流程。项目免费，网络接口由数据平台授权并可能扣除额度。演示和快照复核可以全程离线运行。
 
 ## 先用 8 款合成样例检查安装
 
-从[源码包](https://github.com/Meow1939/sourcing-review/releases/latest/download/sourcing-review-v0.3.0.zip)解压或克隆仓库，在项目根目录执行。核心需要 Node.js 22+，完整报告另需 Python 3.10+、openpyxl 3.1+ 和 Pillow 10+。有多个 Python 环境时，将 `SOURCING_PYTHON` 指向安装了依赖的解释器。
+从[源码包](https://github.com/Meow1939/sourcing-review/releases/download/v0.4.0/sourcing-review-v0.4.0.zip)解压或克隆仓库，在项目根目录执行。核心需要 Node.js 22+，完整报告另需 Python 3.10+、openpyxl 3.1+ 和 Pillow 10+。有多个 Python 环境时，将 `SOURCING_PYTHON` 指向安装了依赖的解释器。
 
 ```sh
 python -m pip install "openpyxl>=3.1,<4" "Pillow>=10"
@@ -38,7 +40,7 @@ node bin/cli.cjs pipeline examples/snapshot.json --excel verified.xlsx --brief
 1. 对照 [卖家精灵连接说明](sellersprite.md) 与 [1688 连接说明](1688.md)，在本机用环境变量或密钥管理器配置账号授权。密钥不要写进聊天、任务、脚本、Excel 或 Git。
 2. 卖家精灵用 `SELLERSPRITE_SECRET_KEY`。1688 用 `ALI1688_APP_KEY`、`ALI1688_APP_SECRET`、`ALI1688_ACCESS_TOKEN`，部分应用还需 `ALI1688_MEMBER_ID`。普通网页登录与这两组授权分开管理。
 3. **MCP 额外开关**　启动 MCP 服务器的进程需继承 `SOURCING_ENABLE_LIVE=1` 才能调用联网工具。设置后重启客户端服务，再用 `sourcing_status` 确认。CLI 直接执行显式的 `mode: "live"` 任务，无需这个开关。
-4. 先审阅[小批联网任务](../examples/live.json)，或在工作台按 `/collect` 生成自己的 JSON。确认查询内容和平台额度后才运行以下命令。任务会发出实际请求。
+4. 先审阅[小批联网任务](../examples/live.json)，或在工作台按 `/collect` 再选择“其他方式 · 官方 API”生成自己的 JSON。确认查询内容和平台额度后才运行以下命令。任务会发出实际请求。
 
 ```sh
 node bin/cli.cjs pipeline examples/live.json --snapshot evidence.json --excel sourcing.xlsx --output report.json

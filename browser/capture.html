@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>网页采集 · Sourcing Review</title>
+  <link rel="stylesheet" href="capture.css">
+  <script defer src="rules.js"></script><script defer src="harvest.js"></script><script defer src="capture.js"></script>
+</head>
+<body>
+<header><b><span class="brand">≋</span> Sourcing Review</b><span>网页采集　/　v0.4.0</span><span id="connection">本地快照模式</span></header>
+<main>
+<aside>
+  <h2>连接本机</h2>
+  <p>运行 <code>node bin/cli.cjs browser</code> 或调用 <code>browser_start</code>。配对后自动生成 Excel。</p>
+  <div class="line"><input aria-label="本机配对码" id="pin" type="password" inputmode="numeric" placeholder="16 位本机配对码" autocomplete="off"><button id="pair">连接</button></div>
+  <p id="pairNote">也可直接采集，下载 JSON 后离线复核。</p>
+  <fieldset id="config">
+  <h2>选品来源</h2>
+  <label for="seller">卖家精灵美国站结果页</label>
+  <div class="line"><select id="seller"></select><button id="refresh" title="刷新标签页列表">刷新</button></div>
+  <div class="dual"><label>最多商品<input type="number" min="1" max="50" id="limit" value="5"></label><label>最多页数<input type="number" min="1" max="5" id="pages" value="1"></label></div>
+  <label><input type="checkbox" id="traffic"> 关联已打开的卖家精灵单品反查页</label>
+  <label><input type="checkbox" id="images" checked> 获取可用的 Amazon 商品主图</label>
+  <h2>1688 货源</h2>
+  <label><input type="checkbox" id="suppliers" checked> 在本浏览器打开搜索和商品详情</label>
+  <label>检索词<input id="supplierKeyword" placeholder="例如 层板支架" maxlength="100"></label>
+  <p>留空将使用每款商品的核心词，缺词时会把标题前 65 字发到 1688。相同检索词只查一次。</p>
+  <label>每组检索词最多查几款货源<input type="number" min="1" max="5" id="offersPerProduct" value="1"></label>
+  <details><summary>按 ASIN 分配检索词或货号</summary><textarea id="queries" rows="4" placeholder="每行填写一个 ASIN 和一个检索词&#10;DEMO000001 层板支架&#10;DEMO000002 #123456789"></textarea></details>
+  </fieldset>
+</aside>
+<section>
+  <small>AMAZON US　 /　 1688</small><h1>网页登录采集</h1>
+  <p>在同一浏览器里打开已筛选的美国站结果页。采集只读取页面显示内容。遇到登录或验证时暂停，处理后回到此页继续。</p>
+  <div class="actions"><button id="start" class="primary">开始采集</button><button id="stop" disabled>停止并保留</button><button id="save" disabled>下载快照</button><button id="send" hidden>发送到本机</button></div>
+  <div class="status" aria-live="polite"><b id="state">等待开始</b><p id="message">选择左侧标签页，确认任务后开始。请保持此页面打开。</p>
+  <div class="actions" id="paused" hidden><button id="focus">查看原页</button><button id="resume" class="primary">继续</button><button id="skip">跳过此页</button></div></div>
+  <div class="stats"><div>已读取<b id="total">0</b></div><div>初筛排除<b id="reject">0</b></div><div>货源记录<b id="offers">0</b></div><div>异常<b id="issues">0</b></div></div>
+  <table><thead><tr><th>ASIN / 商品</th><th>售价</th><th>初筛</th><th>货源</th></tr></thead><tbody id="rows"></tbody></table>
+  <p id="empty">结果会逐步显示。候选报价仍需核实型号、材质、配件和每套件数。</p><div id="notes"></div>
+</section>
+</main>
+</body></html>

@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Sourcing Review · 网页采集",
+  "version": "0.4.0",
+  "description": "用当前浏览器的卖家精灵选品页与 1688 货源页生成本地复核快照。",
+  "minimum_chrome_version": "109",
+  "permissions": ["scripting"],
+  "host_permissions": [
+    "https://www.sellersprite.com/*", "https://cn.sellersprite.com/*", "https://sellersprite.com/*",
+    "https://s.1688.com/*", "https://detail.1688.com/*",
+    "https://m.media-amazon.com/*", "https://images-na.ssl-images-amazon.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {"service_worker": "launch.js"},
+  "action": {"default_title": "打开选品采集台"},
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src http://127.0.0.1:17654 https://m.media-amazon.com https://images-na.ssl-images-amazon.com"
+  }
+}

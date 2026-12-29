@@ -22,6 +22,7 @@ python -B -m unittest discover -s tests -p "*_test.py"
 | 校验、批量处理和样例 | `review.js`，同步 [字段说明](docs/data-contract.md) |
 | CLI 与 MCP | `bin/`，验证 JSON、错误通道与退出码 |
 | 平台适配与交付 | `lib/`，通过注入模拟响应核对额度、字段、缺证分流和产物。不要在自动测试发起真实平台请求 |
+| 网页采集和本机配对 | `browser/`、`lib/browser-*.cjs` 和 `tests/browser-*.test.cjs`，保持权限范围明确，只提交合成页面 |
 | 桌面工作台 | `index.html`、`style.css`、`demo.js`，验证深浅外观和键盘操作 |
 | Excel 导入导出 | `tools/`，复用核心计算，验证分表、图片锚点与防覆盖 |
 | Skill | `skills/sourcing-review/SKILL.md`，保持指令与实际命令一致 |

@@ -12,6 +12,7 @@ const HELP = `Sourcing Review · local batch review · 本地选品复核
   sourcing-review review <file|-> [--input-format json|csv] [--format json|csv] [--output new-file]
   sourcing-review pipeline <demo|job.json|-> [--excel new.xlsx] [--snapshot new.json] [--output new-report.json] [--brief]
   sourcing-review doctor
+  sourcing-review browser [options.json|-]
   sourcing-review example
   sourcing-review schema
   sourcing-review mcp
@@ -50,6 +51,10 @@ function options(argv) {
   if (values.help || !argv.length) return {command:'help'};
   if (values.version) return {command:'version'};
   const [command, file] = positionals;
+  if(command==='browser'){
+    if(positionals.length>2||Object.keys(values).length)throw new CliError(2,'Usage: browser [options.json|-]');
+    return {command,file};
+  }
   if(command==='pipeline'){
     if(!file||positionals.length!==2||values.format||values['input-format']||
       Object.values(values).includes('')) throw new CliError(2,'Usage: pipeline <demo|job.json|-> [--excel new.xlsx]');
@@ -155,8 +160,14 @@ async function main() {
   const opts=options(process.argv.slice(2));
   const {command, file, format, inputFormat, output} = opts;
   if(command==='pipeline')return pipeline(opts);
+  if(command==='browser'){
+    try{
+      const config=file?JSON.parse(await readInput(file)):{};
+      return await require('../lib/browser-jobs.cjs').cli(config);
+    }catch(e){throw new CliError(3,e.message);}
+  }
   if(command==='doctor')return console.log(JSON.stringify(require('../lib/agent-tools.cjs').status()));
-  if (command === 'mcp') return serve(process.stdin, process.stdout);
+  if (command === 'mcp') return serve(process.stdin, process.stdout).finally(()=>require('../lib/browser-jobs.cjs').close());
   if (command === 'help') return process.stdout.write(HELP);
   if (command === 'version') return console.log(require('../package.json').version);
   if (command === 'schema') return console.log(JSON.stringify(require('../schema.json'), null, 2));

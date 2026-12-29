@@ -199,6 +199,8 @@ def build(data):
     book = openpyxl.Workbook()
     book.remove(book.active)
     book.banner = MODES[mode] + "   ·   " + text(data.get("createdAt"))
+    if mode == "snapshot" and data.get("capturedAt"):
+        book.banner = "网页快照   ·   采集于 " + text(data["capturedAt"]) + "   ·   报告生成于 " + text(data.get("createdAt"))
     overview = table(book, "复核汇总", "静态报告，所有结论来自输入。演示数据不能用于采购。主图缺失和来源异常见「采集异常」。",
                      ["范围", "数量", "说明"], [20, 14, 82], "875116" if mode != "live" else NAVY)
     mains = {key: table(book, title, "按原输入顺序编号。E 列为五词峰值占比，Q 列仅列出已核同款成本。具体原因和补证建议见 R–T 列。",

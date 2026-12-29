@@ -308,7 +308,17 @@ function snippet(caption,code){
   box.append(el("pre","",code),b);body.append(el("h3","",caption),box);
 }
 function collectionDialog(){
-  showModal("生成采集任务");
+  showModal("网页采集 · 使用已登录浏览器");
+  body.append(el("p","","在 Chrome 或 Edge 扩展管理中加载完整项目的 browser 目录。打开卖家精灵美国站选品结果，保持 1688 在同一浏览器登录。无需接口密钥。"));
+  snippet("在项目根目录开启一次本机接收","node bin/cli.cjs browser examples/browser.json");
+  body.append(el("p","","把终端的 16 位配对码填入扩展，选择结果页，确认关键词后点击开始。完成后会自动保存 JSON 和 Excel。本页不读取账号或登录信息。"));
+  snippet("Agent · 使用网页采集","调用 browser_start，使用参数 "+JSON.stringify({limit:3,pages:1,offersPerProduct:1,images:true,traffic:true})+"，给我本机配对码。采集完成后用 browser_status 检查结果和 Excel 路径。仅使用浏览器模式，不调用付费接口。");
+  snippet("也可以直接下载网页快照后复核","node bin/cli.cjs pipeline snapshot.json --excel sourcing.xlsx --brief");
+  body.append(el("p","","把 snapshot.json 换成下载的文件路径。需要 Python、openpyxl 和 Pillow。"));
+  option("其他方式 · 官方 API","需要另外授权，可能消耗额度",apiDialog);
+}
+function apiDialog(){
+  showModal("官方 API · 生成采集任务");
   body.append(el("p","","网页只生成任务，密钥由本机管理。使用完整项目中的 CLI 或 MCP 执行，联网会消耗平台额度。"));
   const form=el("div","queryForm");
   function field(label,initial,limit){
@@ -349,11 +359,11 @@ function collectionDialog(){
 }
 function agentDialog(){
   showModal("接入 Agent");
-  body.append(el("p","","本地复核无需密钥。联网采集需平台授权。使用 Node.js 22 或更新版本，注册 MCP 时使用 bin/cli.cjs 的绝对路径。"));
+  body.append(el("p","","网页采集使用当前浏览器登录，无需接口密钥。请使用 Node.js 22 或更新版本，注册 MCP 时使用 bin/cli.cjs 的绝对路径。"));
   const local=/^file:/.test(location.protocol)&&!document.documentElement.dataset.standalone;
   const path=local?decodeURIComponent(new URL("bin/cli.cjs",location.href).pathname).replace(/^\/([a-z]:\/)/i,"$1"):"/path/to/sourcing-review/bin/cli.cjs";
   if(!local)body.append(el("p","","单文件版只包含网页功能。请下载完整源码，并将下方占位路径替换为实际路径。"));
-  option("生成联网采集任务","卖家精灵与 1688",collectionDialog);
+  option("浏览器采集","配对与 Excel 导出",collectionDialog);
   snippet("检查配置 · 仅检查本机","node bin/cli.cjs doctor");
   snippet("离线试跑 · 需要 Python、openpyxl、Pillow","node bin/cli.cjs pipeline demo --excel sample.xlsx --brief");
   snippet("Agent · 离线测试","调用 run_sourcing，使用参数 "+JSON.stringify({mode:"demo",exportExcel:true,brief:true})+"，回报状态数量及文件路径。");

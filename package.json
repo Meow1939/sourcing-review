@@ -1,6 +1,6 @@
 {
   "name": "sourcing-review",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "SellerSprite and 1688 sourcing pipeline. Local screening, Excel reports, CLI and MCP for agents.",
   "license": "MIT",
