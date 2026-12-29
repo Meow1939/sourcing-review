@@ -9,7 +9,7 @@
 ```sh
 npm test
 npm run build
-python -B tests/excel_bridge_test.py
+python -B -m unittest discover -s tests -p "*_test.py"
 ```
 
 测试用例使用合成数据。不要提交平台导出表、真实采购报价、客户资料、Cookie、访问令牌或带有账号信息的截图。发起问题时，请给出版本、复现步骤、最小合成输入、预期和实际结果。
@@ -21,8 +21,9 @@ python -B tests/excel_bridge_test.py
 | 计费、比率和判定优先级 | `core.js`，添加边界与缺失值测试 |
 | 校验、批量处理和样例 | `review.js`，同步 [字段说明](docs/data-contract.md) |
 | CLI 与 MCP | `bin/`，验证 JSON、错误通道与退出码 |
+| 平台适配与交付 | `lib/`，通过注入模拟响应核对额度、字段、缺证分流和产物。不要在自动测试发起真实平台请求 |
 | 桌面工作台 | `index.html`、`style.css`、`demo.js`，验证深浅外观和键盘操作 |
-| Excel 导入导出 | `tools/excel_bridge.py`，复用核心计算，验证分表与防覆盖 |
+| Excel 导入导出 | `tools/`，复用核心计算，验证分表、图片锚点与防覆盖 |
 | Skill | `skills/sourcing-review/SKILL.md`，保持指令与实际命令一致 |
 
 修改样例、字段定义或 Skill 后运行 `npm run generate`，提交生成的示例、Schema 和两份客户端 Skill。不要手工改生成文件。发布用的单文件应用在 `dist/`，无需提交。

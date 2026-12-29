@@ -1,14 +1,36 @@
 # Sourcing Review · 跨境选品复核台
 
-**给一条 Amazon 美国站商品和一份 1688 报价，先看整套采购上限，再看还有哪些证据要补。**
+**让 Agent 从美国站选品开始，查 1688 候选货源，核对每套成本，把结论和证据缺口写进 Excel。**
 
 Local-first sourcing review for Amazon US and 1688. One calculation engine for a browser workbench, CLI, MCP, and optional Excel reports. Fully open source under MIT.
 
-[下载单文件网页版](https://github.com/Meow1939/sourcing-review/releases/latest/download/sourcing-review.html) · [Agent 接入](docs/agents.md) · [Excel 操作](docs/excel.md) · [字段与公式](docs/data-contract.md) · [开发任务清单](docs/roadmap.md) · [English](docs/en.md)
+[下载源码和采集器](https://github.com/Meow1939/sourcing-review/releases/latest/download/sourcing-review-v0.3.0.zip) · [下载离线网页版](https://github.com/Meow1939/sourcing-review/releases/latest/download/sourcing-review.html) · [自动采集教程](docs/pipeline.md) · [Agent 接入](docs/agents.md) · [任务清单](docs/roadmap.md) · [English](docs/en.md)
 
 ![离线工作台界面示意，层板支架每套采购上限与成本均为 30 元](docs/workbench.svg)
 
-**完全开源，永久免费。** 本项目所有功能使用同一份代码，无付费层、账号要求、API Key 或遥测。网页和 Node.js 核心无需安装第三方运行依赖。工具基于你提供的数据计算。其他平台、模型客户端或数据服务的使用条件由各自提供方决定。
+**MIT 开源，全部功能免费。** 本地复核无需账号或 API Key，无遥测。卖家精灵及 1688 的在线数据需对应平台授权，可能消耗外部额度。v0.3 的两个适配器已通过合成响应联调，尚未完成真实账号取数验收。
+
+## 一次运行生成 11 张工作表
+
+下载源码解压，准备 Node.js 22+、Python 3.10+，在项目根目录试跑。核心无需 npm 安装。
+
+```sh
+python -m pip install "openpyxl>=3.1,<4" "Pillow>=10"
+node bin/cli.cjs doctor
+node bin/cli.cjs pipeline demo --excel demo.xlsx --brief
+```
+
+打开 [完整示例报告](https://github.com/Meow1939/sourcing-review/releases/latest/download/pipeline-demo.xlsx)。8 款合成商品分为已通过、待核、换货源和未达标各 2 款。明细表保留流量、广告、海运、报价、证据和采集异常。可[从历史工作簿导入](docs/import-selection.md)，也可按 [JSON 快照](examples/snapshot.json) 离线补证。
+
+| 步骤 | 输入与输出 |
+| --- | --- |
+| 1. 查商品 | [卖家精灵](docs/sellersprite.md) 按标题查询，按子 ASIN 反查关键词，区分流量占比、词数与月购下限 |
+| 2. 初筛 | 对照价格、评论、评分、类目、卖家、销量、流量和产品属性，先跳过明确不合格商品 |
+| 3. 找货源 | [1688](docs/1688.md) 按检索词或商品 ID 获取商品、SKU、阶梯价与起订量，未核同款不进入正式成本 |
+| 4. 复算 | 依据每套件数、两季平台费和海运计算成本上限，单独处理广告预算与五词周峰占比 |
+| 5. 交付 | [图文 Excel](docs/pipeline-excel.md) 按 ASIN 关联主图、证据和候选货源。可同步保存 JSON 快照和报告 |
+
+**Agent 试跑**　按 [MCP 配置](docs/agents.md) 注册工具后，先调用 `sourcing_status`，再调用 `run_sourcing` 并传入 `{"mode":"demo","exportExcel":true,"brief":true}`。输出的 `excel.file` 是本机工作簿路径。真实任务请先阅读[密钥配置、联网开关和额度说明](docs/pipeline.md)，再用工作台的 `/collect` 生成参数。
 
 ## 30 秒上手
 
@@ -41,7 +63,7 @@ node bin/cli.cjs schema
 ```
 
 - **Codex / Claude Code** 可从仓库内的 `$sourcing-review` 或 `/sourcing-review` Skill 开始。没有 MCP 时也可直接调用 CLI，支持 `review -` 从 stdin 输入。
-- **MCP** 以 `node bin/cli.cjs mcp` 启动本地 stdio 服务。只读工具 `review_batch` 接受 `{"rows":[...]}`，返回 `structuredContent` 和 JSON 文本。工具不接受文件路径，不发起网络请求。
+- **MCP** 以 `node bin/cli.cjs mcp` 启动本地 stdio 服务。只读工具 `review_batch` 接受 `{"rows":[...]}`，不发起网络请求。另有 `sourcing_status`、`seller_search`、`find_1688` 和 `run_sourcing`。联网能力默认关闭。
 - **其他程序** 可直接 `require('./review.js').reviewBatch(rows)`。每次 1–1,000 条。网页文件和 CLI 输入最多 8 MiB，MCP 按每条请求限制 8 MiB。大批次建议保留在本机跑 CLI。
 
 复制给 Agent 的示例任务
@@ -50,7 +72,7 @@ node bin/cli.cjs schema
 
 [Codex 与 Claude Code 的具体配置、输入示例、返回值和退出码](docs/agents.md)
 
-## 如何判断
+## 基础复核如何判断
 
 | 状态 | 原因 | 后续操作 |
 | --- | --- | --- |
@@ -69,14 +91,14 @@ node bin/cli.cjs schema
 
 - [JSON 输入示例](examples/batch.json) · [CSV 模板](examples/input.csv) · [JSON Schema](schema.json)。缺少费用时留空，已核实免费才填 0。百分数 35 表示 35%。
 - **Excel 适配器** 需要 Python 3.10+、openpyxl 3.1+ 和 Node.js。使用 `python tools/excel_bridge.py template input.xlsx` 建表，再用 `python tools/excel_bridge.py review input.xlsx result.xlsx` 生成汇总及四类分表。[Excel 说明](docs/excel.md)
-- v0.2 按输入执行复核，支持批内去重。自动查价、网页采集、图片识别和跨批历史检索还未接入。真实采购价、原始报表和账号凭证应保留在仓库外。连接外部模型前检查客户端的数据处理设置。
+- v0.3 通过授权接口采集，保留批内去重。主图 Logo 判断、逐款同款确认、红线周峰取值仍需提供证据。凭证、真实采购价、快照和报表应保留在仓库外。连接外部模型前检查客户端的数据处理设置。
 
 ## 开发与验证
 
 ```sh
 npm test
 npm run build
-python -B tests/excel_bridge_test.py
+python -B -m unittest discover -s tests -p "*_test.py"
 ```
 
 前两条分别核对示例、运行 Node 测试和生成 `dist/sourcing-review.html`。最后一条只在需要验证可选 Excel 功能时运行。修改字段、样例或 Skill 后用 `npm run generate` 同步生成文件。

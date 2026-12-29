@@ -18,6 +18,8 @@ credentials*
 !package.json
 !schema.json
 !examples/batch.json
+!examples/live.json
+!examples/snapshot.json
 *.jsonl
 *.ndjson
 .coverage/

@@ -1,8 +1,8 @@
 {
   "name": "sourcing-review",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Local sourcing review for Amazon and 1688. Offline workbench, CLI and MCP server for agents.",
+  "description": "SellerSprite and 1688 sourcing pipeline. Local screening, Excel reports, CLI and MCP for agents.",
   "license": "MIT",
   "main": "review.js",
   "bin": { "sourcing-review": "./bin/cli.cjs" },

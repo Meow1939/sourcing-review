@@ -6,6 +6,10 @@ Check the maximum affordable sourcing cost of an Amazon US sales unit against a 
 
 ## For agents
 
+Version 0.3 includes an [end-to-end sourcing pipeline](pipeline.md). Run `node bin/cli.cjs doctor` and `node bin/cli.cjs pipeline demo --excel demo.xlsx --brief`. For the full Excel report install Python 3.10+, openpyxl 3.1+ and Pillow 10+. The offline HTML can prepare a job with `/collect`. Execute it with the full checkout.
+
+MCP exposes `sourcing_status`, `seller_search`, `find_1688`, `run_sourcing` and `review_batch`. Send `{"mode":"demo","exportExcel":true,"brief":true}` to `run_sourcing` to test offline. Live MCP access requires host opt-in via `SOURCING_ENABLE_LIVE=1` plus platform credentials. Third-party quotas and fees may apply. The live adapters have been tested against simulated responses. Testing authenticated production calls is still pending.
+
 From the checkout with Node.js 22 or later, no npm installation is required.
 
 ```sh

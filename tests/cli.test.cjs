@@ -110,7 +110,7 @@ test('MCP stdio 初始化、工具发现、调用与文本兼容结果', () => {
   const [start,ping,list,call] = replies.map(r=>r.result);
   assert.equal(start.protocolVersion,'2025-11-25');
   assert.deepEqual(ping,{});
-  assert.equal(list.tools.length,1);
+  assert.deepEqual(list.tools.map(t=>t.name),['review_batch','sourcing_status','seller_search','find_1688','run_sourcing']);
   assert.equal(list.tools[0].name,'review_batch');
   assert.equal(list.tools[0].annotations.readOnlyHint,true);
   assert.deepEqual(list.tools[0].inputSchema,require('../schema.json'));

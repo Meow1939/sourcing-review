@@ -1,0 +1,58 @@
+{
+  "mode": "snapshot",
+  "products": [
+    {
+      "asin": "DEMO000001",
+      "name": "层板支架（合成示例）",
+      "source": "人工构造的测试记录",
+      "price": 20,
+      "sellerCountry": "CN",
+      "fulfillment": "FBA",
+      "keyword": "shelf bracket",
+      "category": "Tools & Home Improvement",
+      "rating": 4,
+      "reviews": 800,
+      "sales": 30,
+      "listed": "2025-07-01",
+      "metal": true,
+      "powered": false,
+      "electronic": false,
+      "toolSet": false,
+      "logo": false,
+      "usPriceVerified": true,
+      "organicWords": 20,
+      "paidWords": 10,
+      "organicTraffic": 0.75,
+      "paidTraffic": 0.25,
+      "length": 30,
+      "width": 20,
+      "height": 10,
+      "weight": 0.8
+    }
+  ],
+  "costs": {
+    "fx": 7,
+    "commission": 15,
+    "lowFee": 3,
+    "highFee": 4,
+    "other": 2
+  },
+  "offers": {
+    "DEMO000001": [
+      {"offerId": "10001", "skuId": "101", "sku": "A", "quote": 15, "moq": 10, "pack": 2, "unit": "包"},
+      {"offerId": "10001", "skuId": "102", "sku": "B", "quote": 10, "moq": 50, "pack": 1, "unit": "件"}
+    ]
+  },
+  "evidence": {
+    "DEMO000001": {
+      "offerId": "10001",
+      "skuId": "101",
+      "match": "verified",
+      "proof": "合成示例 A 型。已核对材质、尺寸、配件及件数",
+      "expectedQuote": 15,
+      "pack": 2,
+      "units": 4,
+      "peaks": [1, 1.1, 1.2, 1.3, 2.4]
+    }
+  }
+}

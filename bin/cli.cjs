@@ -10,6 +10,8 @@ const {serve, MAX_BYTES} = require('./mcp.cjs');
 const HELP = `Sourcing Review · local batch review · 本地选品复核
 
   sourcing-review review <file|-> [--input-format json|csv] [--format json|csv] [--output new-file]
+  sourcing-review pipeline <demo|job.json|-> [--excel new.xlsx] [--snapshot new.json] [--output new-report.json] [--brief]
+  sourcing-review doctor
   sourcing-review example
   sourcing-review schema
   sourcing-review mcp
@@ -37,6 +39,7 @@ function options(argv) {
       options: {
         format: {type:'string'}, 'input-format': {type:'string'},
         output: {type:'string', short:'o'},
+        excel:{type:'string'},snapshot:{type:'string'},brief:{type:'boolean'},
         help: {type:'boolean', short:'h'}, version: {type:'boolean', short:'v'}
       }
     });
@@ -47,8 +50,14 @@ function options(argv) {
   if (values.help || !argv.length) return {command:'help'};
   if (values.version) return {command:'version'};
   const [command, file] = positionals;
+  if(command==='pipeline'){
+    if(!file||positionals.length!==2||values.format||values['input-format']||
+      Object.values(values).includes('')) throw new CliError(2,'Usage: pipeline <demo|job.json|-> [--excel new.xlsx]');
+    return {command,file,...values};
+  }
+  if(values.excel!=null||values.snapshot!=null||values.brief!=null)throw new CliError(2,'Pipeline option on non-pipeline command');
   if (command !== 'review') {
-    if (!['example','schema','mcp','help'].includes(command) ||
+    if (!['example','schema','mcp','help','doctor'].includes(command) ||
         positionals.length !== 1 || Object.keys(values).length) {
       throw new CliError(2, 'Use --help for valid commands');
     }
@@ -111,8 +120,42 @@ function parseInput(text, file, format) {
   return data.rows;
 }
 
+async function pipeline(opts) {
+  const {runPipeline,toSnapshot}=require('../lib/pipeline.cjs');
+  const {exportExcel,hasExcel}=require('../lib/export.cjs');
+  const {briefReport}=require('../lib/agent-tools.cjs');
+  const {resolve,dirname}=require('node:path');
+  const {file,output,excel,snapshot}=opts;
+  let job={mode:'demo'};
+  if(file!=='demo'){
+    const source=await readInput(file);
+    try {job=JSON.parse(source);} catch {throw new CliError(3,'Invalid pipeline JSON');}
+  }
+  const files=[excel,snapshot,output==='-'?null:output].filter(Boolean).map(p=>resolve(p));
+  if(new Set(files).size!==files.length||files.some(p=>fs.existsSync(p)||!fs.existsSync(dirname(p))))
+    throw new CliError(4,'Outputs must be distinct new files in existing folders');
+  if(excel&&!/\.xlsx$/i.test(excel)||snapshot&&job?.mode==='demo')
+    throw new CliError(2,'Excel requires .xlsx. A snapshot is available for non-demo runs only.');
+  if(excel&&!hasExcel())throw new CliError(4,'Missing Python, openpyxl or Pillow. Run doctor.');
+  let data;
+  try {data=await runPipeline(job);}catch(e){throw new CliError(3,e.message);}
+  try {
+    if(snapshot){
+      const payload=JSON.stringify(toSnapshot(data,job));
+      if(Buffer.byteLength(payload)>MAX_BYTES)throw Error('Snapshot exceeds 8 MiB, reduce limit or omit images');
+      fs.writeFileSync(snapshot,payload,{flag:'wx',mode:0o600});
+    }
+    if(excel)data.excel=exportExcel(data,excel);
+    const result=JSON.stringify(opts.brief?briefReport(data):data)+'\n';
+    if(!output||output==='-')process.stdout.write(result);
+    else fs.writeFileSync(output,result,{flag:'wx',mode:0o600});
+  } catch(e){throw new CliError(4,e.message);}
+}
 async function main() {
-  const {command, file, format, inputFormat, output} = options(process.argv.slice(2));
+  const opts=options(process.argv.slice(2));
+  const {command, file, format, inputFormat, output} = opts;
+  if(command==='pipeline')return pipeline(opts);
+  if(command==='doctor')return console.log(JSON.stringify(require('../lib/agent-tools.cjs').status()));
   if (command === 'mcp') return serve(process.stdin, process.stdout);
   if (command === 'help') return process.stdout.write(HELP);
   if (command === 'version') return console.log(require('../package.json').version);

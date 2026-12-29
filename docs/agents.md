@@ -1,6 +1,8 @@
 # 在 Codex 和 Claude Code 中复核一批货源
 
-Node.js 22 或更高版本即可运行，无需安装项目依赖、注册服务或配置密钥。以下命令从仓库根目录运行。先用虚构的 8 条样例检查链路，再把样例替换为有权使用的数据。
+基础复核使用 Node.js 22 或更高版本。以下命令从仓库根目录运行。先用虚构的 8 条样例检查链路，再把样例替换为有权使用的数据。
+
+**v0.3 采集流程**　[查看完整接入指南](pipeline.md)。除了原有 `review_batch`，可以调用 `sourcing_status` 检查依赖、`seller_search` 选品、`find_1688` 查供货详情、`run_sourcing` 串联全流程。联网工具需要平台凭据和主机侧的 `SOURCING_ENABLE_LIVE=1`。离线演示用 `run_sourcing` 的 `{"mode":"demo","brief":true,"exportExcel":true}`，可由服务写入指定报告目录。
 
 ## 1. 先走一遍命令行
 
@@ -54,7 +56,7 @@ claude mcp add --transport stdio sourcing-review -- $nodePath $entry mcp
 
 重新开启客户端会话，运行 `codex mcp list` 或 `claude mcp list` 查看连接。客户端用法见 [Codex MCP](https://developers.openai.com/codex/mcp) 和 [Claude Code MCP](https://code.claude.com/docs/en/mcp)。
 
-服务器只提供只读工具 `review_batch`，接受下面这样的参数对象。它不会按参数读文件、联网查询商品或写入业务表。客户端需要自行读取用户授权的数据并传入 `rows`。使用云端模型时，请先考虑模型提供方能否接触这些输入和报告。
+只读工具 `review_batch` 接受下面这样的参数对象。它不会按参数读文件、联网查询商品或写入业务表。客户端需要自行读取用户授权的数据并传入 `rows`。使用云端模型时，请先考虑模型提供方能否接触这些输入和报告。
 
 ```json
 {

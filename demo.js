@@ -307,13 +307,56 @@ function snippet(caption,code){
   b.title="复制命令";b.append(icon("copy"));
   box.append(el("pre","",code),b);body.append(el("h3","",caption),box);
 }
+function collectionDialog(){
+  showModal("生成采集任务");
+  body.append(el("p","","网页只生成任务，密钥由本机管理。使用完整项目中的 CLI 或 MCP 执行，联网会消耗平台额度。"));
+  const form=el("div","queryForm");
+  function field(label,initial,limit){
+    const wrap=el("label","",label),input=el("input");
+    if(limit){input.type="number";input.min="1";input.max=String(limit);input.step="1"}
+    else input.maxLength=200;
+    input.value=initial;wrap.append(input);form.append(wrap);return input;
+  }
+  const keyword=field("美国站标题关键词","shelf bracket");
+  const supplier=field("1688 检索词","层板支架");
+  const count=field("候选上限","5",100),max=field("每次搜索商品数","2",10);
+  body.append(form);
+  function check(label){
+    const wrap=el("label","liveCheck"),input=el("input");
+    input.type="checkbox";wrap.append(input,document.createTextNode(label));body.append(wrap);
+    return input;
+  }
+  const traffic=check("逐款反查流量词"),images=check("下载允许来源的主图并嵌入 Excel");
+  const hint=el("p"),pre=el("pre","taskPreview"),buttons=el("div","dialogActions");
+  const copy=button("复制 MCP 参数",()=>copyString(JSON.stringify({...job,exportExcel:true,brief:true},null,2),copy),"primary");
+  const save=button("下载 job.json",()=>download("job.json",JSON.stringify(job,null,2),"application/json"),"");
+  let job;
+  function update(){
+    const n=Number(count.value),m=Number(max.value);
+    job={mode:"live",keyword:keyword.value.trim(),supplierKeyword:supplier.value.trim(),
+      limit:n,offersPerProduct:m,traffic:traffic.checked,images:images.checked};
+    const valid=job.keyword&&job.supplierKeyword&&count.validity.valid&&max.validity.valid&&n>=1&&m>=1;
+    copy.disabled=save.disabled=!valid;
+    copy.textContent="复制 MCP 参数";
+    hint.textContent=valid?"卖家精灵最多 "+(1+(job.traffic?n:0))+" 次工具调用。共用一个 1688 关键词，最多 "+(1+m)+" 次商品请求。实际额度由平台决定。":"请输入两组关键词及范围内的正整数。";
+    pre.textContent=valid?JSON.stringify(job,null,2):"";
+  }
+  for(const input of [keyword,supplier,count,max,traffic,images])input.addEventListener("input",update);
+  buttons.append(copy,save);body.append(hint,pre,buttons);
+  snippet("完整项目 · 在任务文件所在目录运行","node bin/cli.cjs pipeline job.json --snapshot evidence.json --excel sourcing.xlsx --brief");
+  body.append(el("p","","将复制的参数交给 run_sourcing。使用命令行时把 job.json 放在项目根目录，输出文件请使用新名称。"));
+  update();
+}
 function agentDialog(){
   showModal("接入 Agent");
-  body.append(el("p","","无需 API Key。用 Node.js 22 或更新版本，在项目根目录执行。注册 MCP 时使用 bin/cli.cjs 的绝对路径。"));
+  body.append(el("p","","本地复核无需密钥。联网采集需平台授权。使用 Node.js 22 或更新版本，注册 MCP 时使用 bin/cli.cjs 的绝对路径。"));
   const local=/^file:/.test(location.protocol)&&!document.documentElement.dataset.standalone;
   const path=local?decodeURIComponent(new URL("bin/cli.cjs",location.href).pathname).replace(/^\/([a-z]:\/)/i,"$1"):"/path/to/sourcing-review/bin/cli.cjs";
   if(!local)body.append(el("p","","单文件版只包含网页功能。请下载完整源码，并将下方占位路径替换为实际路径。"));
-  snippet("CLI · 试跑批量样例","node bin/cli.cjs review examples/batch.json");
+  option("生成联网采集任务","卖家精灵与 1688",collectionDialog);
+  snippet("检查配置 · 仅检查本机","node bin/cli.cjs doctor");
+  snippet("离线试跑 · 需要 Python、openpyxl、Pillow","node bin/cli.cjs pipeline demo --excel sample.xlsx --brief");
+  snippet("Agent · 离线测试","调用 run_sourcing，使用参数 "+JSON.stringify({mode:"demo",exportExcel:true,brief:true})+"，回报状态数量及文件路径。");
   snippet("Codex · MCP 注册",'codex mcp add sourcing-review -- node "'+path+'" mcp');
   snippet("Claude Code · MCP 注册",'claude mcp add --transport stdio sourcing-review -- node "'+path+'" mcp');
   snippet("交给 Agent 的指令","调用 sourcing-review 的 review_batch 工具复核附件。按 status 分组，列出采购上限、missing 和 nextAction。原始数据缺失就留空，不能猜测同款。");
@@ -356,7 +399,7 @@ function setTab(isRaw){
 }
 const actions={
   new:newReview,search:()=>searchDialog(false),batch:()=>searchDialog(true),
-  import:importDialog,export:exportDialog,agent:agentDialog,help,
+  import:importDialog,export:exportDialog,agent:agentDialog,collect:collectionDialog,help,
   theme:()=>theme(document.documentElement.dataset.theme!=="dark"),
   sidebar:()=>{app.classList.toggle("noSidebar");layout()},
   inspector:()=>{app.classList.toggle("noInspector");layout()},
@@ -368,7 +411,7 @@ const actions={
   palette:()=>{$("command").value="/";$("command").focus();suggest()}
 };
 const commands={batch:"浏览批次及状态",search:"搜索商品",new:"新建复核",import:"导入 JSON 或 CSV",export:"导出本地文件",
-  agent:"查看 Codex 与 Claude Code 接入",json:"查看单品结果",summary:"打开复核结果",copy:"复制结果 JSON",
+  agent:"查看 Codex 与 Claude Code 接入",collect:"生成卖家精灵与 1688 采集任务",json:"查看单品结果",summary:"打开复核结果",copy:"复制结果 JSON",
   theme:"切换外观",undo:"撤销上次修改",demo:"重新载入示例",help:"查看使用指南"};
 const command=$("command"),menu=$("suggestions");
 let cursor=0,filtered=[];

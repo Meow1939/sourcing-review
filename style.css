@@ -143,6 +143,12 @@ dialog::backdrop,#shade{background:#12111042;backdrop-filter:blur(2px)}
 .searchList{max-height:45vh;overflow-y:auto}
 .snippet{display:flex;align-items:center;background:var(--soft);border-radius:10px;padding-right:8px}
 .snippet pre{flex:1;min-width:0}
+#dialogBody .queryForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+.queryForm label{font-size:13px;color:var(--dim)}
+.queryForm input{margin-top:6px}
+#dialogBody .liveCheck{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0}
+#dialogBody .liveCheck input{margin:0;width:16px;height:16px;accent-color:var(--clay)}
+.taskPreview{padding:12px 15px;background:var(--soft);border-radius:12px;font-size:12px;white-space:pre-wrap}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:12px;padding:12px 18px;max-width:90vw;font-size:13px;z-index:20;box-shadow:0 5px 25px #0001;overflow-wrap:anywhere}
 @media(max-width:1160px){
  #sidebar{width:212px}

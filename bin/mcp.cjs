@@ -1,6 +1,7 @@
 'use strict';
 
-// One local, stateless calculation tool. No HTTP listener or client-supplied file paths.
+// Local stdio. External requests require a host-side opt-in, paths stay host-controlled.
+const {tools,callAgentTool}=require('../lib/agent-tools.cjs');
 const {once} = require('node:events');
 const {reviewBatch} = require('../review.js');
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -22,7 +23,7 @@ function createHandler() {
   };
   let initialized = false;
 
-  return request => {
+  return async request => {
     if (!object(request) || request.jsonrpc !== '2.0' || typeof request.method !== 'string') {
       return failure(null, -32600, 'Invalid request');
     }
@@ -60,8 +61,16 @@ function createHandler() {
     if (method !== 'tools/list' && method !== 'tools/call') return failure(id, -32601, 'Method not found');
     if (!modern && !initialized) return invalid('Initialize the server before using tools');
 
-    if (method === 'tools/list') return ok({tools:[tool], ...cache});
-    if (params.name !== tool.name) return invalid('Unknown tool. Use review_batch');
+    if (method === 'tools/list') return ok({tools:[tool,...tools], ...cache});
+    if (params.name !== tool.name) {
+      if(!tools.some(t=>t.name===params.name))return invalid('Unknown tool');
+      try {
+        const data=await callAgentTool(params.name,params.arguments??{});
+        return ok({isError:false,structuredContent:data,content:content(JSON.stringify(data))});
+      }catch(e){
+        return ok({isError:true,content:content(e.message)});
+      }
+    }
     const args = params.arguments;
     if (!object(args) || !Array.isArray(args.rows) || Object.keys(args).length !== 1) {
       return invalid('review_batch expects only {rows:[...]}');
@@ -110,7 +119,7 @@ async function serve(input, output) {
       } catch {
         reply = failure(null, -32700, 'Parse error');
       }
-      if (!reply) reply = respond(request);
+      if (!reply) reply = await respond(request);
     }
     if (reply && !output.write(JSON.stringify(reply) + '\n')) await once(output, 'drain');
   }
